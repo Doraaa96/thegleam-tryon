@@ -176,7 +176,7 @@ function charm(id){
   }else return null;
   return grp;
 }
-let model=null;const pendants=[];
+let model=null,wrist=null,wristAngle=0;const pendants=[];
 function buildBracelet(){
   if(model){anchor.remove(model);model.traverse(o=>o.geometry&&o.geometry.dispose())}
   model=new THREE.Group();
@@ -195,14 +195,16 @@ function buildBracelet(){
     const g=new THREE.Group();g.add(b);place(g,a+(k+0.5)*sp)}
   model.add(new THREE.Mesh(new THREE.TorusGeometry(R,0.022,8,160).rotateX(Math.PI/2),mat('#e9e2f0',{roughness:0.6})));
   // invisible "arm": writes depth only, so beads behind the wrist are hidden
-  const occ=new THREE.Mesh(new THREE.CylinderGeometry(R*0.88,R*0.88,R*10,64),new THREE.MeshBasicMaterial({colorWrite:false}));
-  occ.renderOrder=-1;model.add(occ);
+  if(wrist){anchor.remove(wrist);wrist.traverse(o=>o.geometry&&o.geometry.dispose())}
+  wrist=new THREE.Group();anchor.add(wrist);
+  const occ=new THREE.Mesh(new THREE.CylinderGeometry(R,R,R*10,64),new THREE.MeshBasicMaterial({colorWrite:false}));
+  occ.renderOrder=-1;occ.scale.set(0.86,1,0.62);wrist.add(occ);
   const shTex=new THREE.CanvasTexture((()=>{const c=document.createElement('canvas');c.width=4;c.height=128;const g=c.getContext('2d');
     const gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(0.5,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');
     g.fillStyle=gr;g.fillRect(0,0,4,128);return c})());
-  const shadow=new THREE.Mesh(new THREE.CylinderGeometry(R*0.885,R*0.885,1.1,64,1,true),
+  const shadow=new THREE.Mesh(new THREE.CylinderGeometry(R,R,1.1,64,1,true),
     new THREE.MeshBasicMaterial({color:0x000000,alphaMap:shTex,transparent:true,opacity:0.32,depthWrite:false}));
-  shadow.position.y=-0.08;model.add(shadow);
+  shadow.position.y=-0.08;shadow.scale.set(0.865,1,0.625);wrist.add(shadow);
   anchor.add(model);
   // charms hang from the silver beads and swing under gravity
   const ids=[cfg.left,cfg.right].filter(id=>id!=='none');
@@ -254,6 +256,7 @@ function preload(){if(!modelReady)modelReady=loadModel().catch(e=>{modelReady=nu
 preload().catch(()=>{});
 let built=false,looping=false;
 $('go').onclick=async()=>{
+  askMotion();
   $('go').disabled=true;$('go').textContent='Starting…';
   try{
     await startCamera();
@@ -281,6 +284,7 @@ class OneEuro{constructor(minCut,beta){this.mc=minCut;this.b=beta;this.x=null;th
   f(x,t){if(this.x===null||t-this.t>0.5){this.x=x;this.dx=0;this.t=t;return x}
     const dt=Math.max(1e-3,t-this.t);this.t=t;const dx=(x-this.x)/dt;this.dx+=this.a(1,dt)*(dx-this.dx);
     const cut=this.mc+this.b*Math.abs(this.dx);this.x+=this.a(cut,dt)*(x-this.x);return this.x}}
+const fPW=new OneEuro(0.3,0),fWC=new OneEuro(0.8,0.2),fWS=new OneEuro(0.8,0.2);
 const fPX=new OneEuro(1.2,0.004),fPY=new OneEuro(1.2,0.004),fS=new OneEuro(0.4,0.0),
       fAX=new OneEuro(0.9,0.25),fAY=new OneEuro(0.9,0.25),fAZ=new OneEuro(0.9,0.25);
 /* landmarks -> wrist pose on screen */
@@ -307,9 +311,15 @@ function updatePose(lm,wl,t){
   const xv=new THREE.Vector3().crossVectors(axis,front).normalize();
   mtx.makeBasis(xv,axis,front);tQuat.setFromRotationMatrix(mtx);
   const ppmS=fS.f(ppm,t);ppmLast=ppmS;
+  // wrist size follows the hand: bead ring radius ≈ 0.40 × knuckle width (index to pinky)
+  const palmW=fPW.f(w(5).distanceTo(w(17)),t);
+  // which way the wrist is wide: knuckle line, seen in the bracelet's own frame
+  const wd=w(17).sub(w(5));wd.addScaledVector(axis,-wd.dot(axis));
+  if(wd.lengthSq()>1e-8){const a2=2*Math.atan2(-wd.dot(front),wd.dot(xv));fWC.f(Math.cos(a2),t);fWS.f(Math.sin(a2),t);
+    wristAngle=Math.atan2(fWS.x,fWC.x)/2}
   const p0=s(0);
   tPos.set(fPX.f(p0.x,t),-fPY.f(p0.y,t),0).addScaledVector(axis,-0.016*ppmS);tPos.z=0;
-  tScale=0.031*cfg.size*ppmS/2;
+  tScale=THREE.MathUtils.clamp(0.47*palmW,0.026,0.042)*cfg.size*ppmS/2;
 }
 const lc=document.createElement('canvas');lc.width=lc.height=16;const lctx=lc.getContext('2d',{willReadFrequently:true});
 let lastExp=0,expo=1;
@@ -322,6 +332,17 @@ function matchLight(){
 /* ---------- physics: loose bracelet sags and lags, charms swing ---------- */
 const ph={t:0,vel:new THREE.Vector3(),acc:new THREE.Vector3(),prev:null,o:new THREE.Vector3(),ov:new THREE.Vector3(),spin:0,spinV:0};
 const tmp=new THREE.Vector3(),ax=new THREE.Vector3(),side=new THREE.Vector3();
+const grav=new THREE.Vector2(0,-1);let gravOn=false;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function listenMotion(){if(gravOn)return;gravOn=true;
+  addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+    let x=a.x/9.81,y=a.y/9.81;if(!isIOS){x=-x;y=-y}
+    grav.x+=(x-grav.x)*0.2;grav.y+=(y-grav.y)*0.2})}
+function askMotion(){ // must run inside the tap, before anything is awaited
+  try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')
+    DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listenMotion()}).catch(()=>{});
+  else listenMotion()}catch(e){}
+}
 function physics(t){
   let dt=ph.t?t-ph.t:1/60;ph.t=t;dt=Math.min(Math.max(dt,1/240),1/20);
   const G=9.8*ppmLast*0.45;                       // gravity in px/s² (softened so the swing is visible)
@@ -335,7 +356,7 @@ function physics(t){
   const sub=4,h=dt/sub;
   for(let i=0;i<sub;i++){
     // band: gravity minus wrist acceleration, kept within the slack around the wrist
-    tmp.set(-ph.acc.x,-G-ph.acc.y,0);tmp.addScaledVector(ax,-tmp.dot(ax));
+    tmp.set(grav.x*G-ph.acc.x,grav.y*G-ph.acc.y,0);tmp.addScaledVector(ax,-tmp.dot(ax));
     ph.ov.addScaledVector(tmp,h).multiplyScalar(1-6*h);
     ph.o.addScaledVector(ph.ov,h);ph.o.addScaledVector(ax,-ph.o.dot(ax));
     if(ph.o.length()>slack){ph.o.setLength(slack);const n=ph.o.clone().normalize(),vn=ph.ov.dot(n);if(vn>0)ph.ov.addScaledVector(n,-vn*1.3)}
@@ -346,6 +367,7 @@ function physics(t){
   ph.spin=THREE.MathUtils.clamp(ph.spin,-0.5,0.5);
   anchor.position.copy(tPos).add(ph.o);
   if(model)model.rotation.y=ph.spin;
+  if(wrist){wrist.rotation.y=wristAngle;wrist.position.copy(ph.o).multiplyScalar(-1/Math.max(tScale,1e-3)).applyQuaternion(anchor.quaternion.clone().invert())}
   // charms: pendulums hanging from their silver beads
   anchor.updateMatrixWorld(true);
   pendants.forEach(p=>{
@@ -355,7 +377,7 @@ function physics(t){
     const a=v.clone().sub(p.pv).divideScalar(dt);p.pv.lerp(v,0.4);p.pa.lerp(a,0.3);if(p.pa.length()>G*2)p.pa.setLength(G*2);
     for(let i=0;i<sub;i++){
       const s=Math.sin(p.th),c=Math.cos(p.th);
-      p.w+=h*(-(G+p.pa.y)/L*s-p.pa.x/L*c-3*p.w);p.th+=h*p.w;
+      p.w+=h*(((grav.x*G-p.pa.x)*c+(grav.y*G-p.pa.y)*s)/L-3*p.w);p.th+=h*p.w;
     }
     p.th=THREE.MathUtils.clamp(p.th,-2.4,2.4);
     p.obj.position.copy(piv);p.obj.position.z+=0.25*tScale;
