@@ -309,7 +309,7 @@ function updatePose(lm,wl,t){
   const ppmS=fS.f(ppm,t);ppmLast=ppmS;
   const p0=s(0);
   tPos.set(fPX.f(p0.x,t),-fPY.f(p0.y,t),0).addScaledVector(axis,-0.016*ppmS);tPos.z=0;
-  tScale=0.036*cfg.size*ppmS/2;
+  tScale=0.031*cfg.size*ppmS/2;
 }
 const lc=document.createElement('canvas');lc.width=lc.height=16;const lctx=lc.getContext('2d',{willReadFrequently:true});
 let lastExp=0,expo=1;
