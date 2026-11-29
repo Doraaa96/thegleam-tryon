@@ -176,14 +176,16 @@ function charm(id){
   }else return null;
   return grp;
 }
-let model=null;
+let model=null;const pendants=[];
 function buildBracelet(){
   if(model){anchor.remove(model);model.traverse(o=>o.geometry&&o.geometry.dispose())}
   model=new THREE.Group();
+  pendants.forEach(p=>{scene.remove(p.obj);p.obj.traverse(o=>o.geometry&&o.geometry.dispose())});pendants.length=0;
   const pal=PALETTES[cfg.palette],R=2.0,gap=0.04,items=[];
-  const L=charm(cfg.left);if(L)items.push(L);
+  const silver=()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.SphereGeometry(0.15,24,16),mat('#d9dce2',{metalness:0.9,roughness:0.2})));g.userData.pivot=true;return g};
+  if(cfg.left!=='none')items.push(silver());
   [...cfg.name].forEach((ch,i)=>items.push(letterBead(ch,pal[i%pal.length])));
-  const Rt=charm(cfg.right);if(Rt)items.push(Rt);
+  if(cfg.right!=='none')items.push(silver());
   const v=new THREE.Vector3(),widths=items.map(it=>new THREE.Box3().setFromObject(it).getSize(v).x);
   const total=widths.reduce((a,b)=>a+b,0)+gap*(items.length-1);
   const place=(it,phi)=>{it.position.set(R*Math.sin(phi),0,R*Math.cos(phi));it.rotation.y=phi;model.add(it)};
@@ -202,6 +204,16 @@ function buildBracelet(){
     new THREE.MeshBasicMaterial({color:0x000000,alphaMap:shTex,transparent:true,opacity:0.32,depthWrite:false}));
   shadow.position.y=-0.08;model.add(shadow);
   anchor.add(model);
+  // charms hang from the silver beads and swing under gravity
+  const ids=[cfg.left,cfg.right].filter(id=>id!=='none');
+  model.children.filter(c=>c.userData.pivot).forEach((pv,i)=>{
+    const c=charm(ids[i]);if(!c)return;
+    const h=new THREE.Box3().setFromObject(c).getSize(new THREE.Vector3()).y;
+    const obj=new THREE.Group(),jr=new THREE.Mesh(new THREE.TorusGeometry(0.08,0.018,8,24),mat('#d9dce2',{metalness:0.9,roughness:0.2}));
+    jr.position.y=-0.1;jr.rotation.y=Math.PI/2;obj.add(jr);
+    c.position.y=-(0.18+h/2);obj.add(c);obj.visible=false;scene.add(obj);
+    pendants.push({obj,pivot:pv,len:0.18+h/2,th:0,w:0});
+  });
 }
 
 /* ---------- camera + hand tracking ---------- */
@@ -273,7 +285,7 @@ const fPX=new OneEuro(1.2,0.004),fPY=new OneEuro(1.2,0.004),fS=new OneEuro(0.4,0
       fAX=new OneEuro(0.9,0.25),fAY=new OneEuro(0.9,0.25),fAZ=new OneEuro(0.9,0.25);
 /* landmarks -> wrist pose on screen */
 const tPos=new THREE.Vector3(),tQuat=new THREE.Quaternion(),mtx=new THREE.Matrix4();
-let tScale=1,hasPose=false,lastVideoTime=-1;
+let tScale=1,hasPose=false,lastVideoTime=-1,ppmLast=5000;
 function toScreen(p){ // normalized video coords -> screen pixels (object-fit: cover)
   const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh);
   let x=p.x*vw*s+(W-vw*s)/2;const y=p.y*vh*s+(H-vh*s)/2;
@@ -294,7 +306,7 @@ function updatePose(lm,wl,t){
   front.normalize();
   const xv=new THREE.Vector3().crossVectors(axis,front).normalize();
   mtx.makeBasis(xv,axis,front);tQuat.setFromRotationMatrix(mtx);
-  const ppmS=fS.f(ppm,t);
+  const ppmS=fS.f(ppm,t);ppmLast=ppmS;
   const p0=s(0);
   tPos.set(fPX.f(p0.x,t),-fPY.f(p0.y,t),0).addScaledVector(axis,-0.016*ppmS);tPos.z=0;
   tScale=0.036*cfg.size*ppmS/2;
@@ -307,6 +319,49 @@ function matchLight(){
     const lum=sum/(d.length/4)/255;const target=THREE.MathUtils.clamp(0.35+lum*1.1,0.45,1.15);
     expo+= (target-expo)*0.5;renderer.toneMappingExposure=expo}catch(e){}
 }
+/* ---------- physics: loose bracelet sags and lags, charms swing ---------- */
+const ph={t:0,vel:new THREE.Vector3(),acc:new THREE.Vector3(),prev:null,o:new THREE.Vector3(),ov:new THREE.Vector3(),spin:0,spinV:0};
+const tmp=new THREE.Vector3(),ax=new THREE.Vector3(),side=new THREE.Vector3();
+function physics(t){
+  let dt=ph.t?t-ph.t:1/60;ph.t=t;dt=Math.min(Math.max(dt,1/240),1/20);
+  const G=9.8*ppmLast*0.45;                       // gravity in px/s² (softened so the swing is visible)
+  // wrist acceleration from the smoothed position, low-passed and capped
+  if(!ph.prev)ph.prev=tPos.clone();
+  tmp.copy(tPos).sub(ph.prev).divideScalar(dt);ph.prev.copy(tPos);
+  const nv=ph.vel.clone().lerp(tmp,0.35),na=nv.clone().sub(ph.vel).divideScalar(dt);ph.vel.copy(nv);
+  ph.acc.lerp(na,0.3);if(ph.acc.length()>G*2)ph.acc.setLength(G*2);
+  ax.set(0,1,0).applyQuaternion(anchor.quaternion);
+  const slack=0.006*ppmLast*cfg.size;
+  const sub=4,h=dt/sub;
+  for(let i=0;i<sub;i++){
+    // band: gravity minus wrist acceleration, kept within the slack around the wrist
+    tmp.set(-ph.acc.x,-G-ph.acc.y,0);tmp.addScaledVector(ax,-tmp.dot(ax));
+    ph.ov.addScaledVector(tmp,h).multiplyScalar(1-6*h);
+    ph.o.addScaledVector(ph.ov,h);ph.o.addScaledVector(ax,-ph.o.dot(ax));
+    if(ph.o.length()>slack){ph.o.setLength(slack);const n=ph.o.clone().normalize(),vn=ph.ov.dot(n);if(vn>0)ph.ov.addScaledVector(n,-vn*1.3)}
+    // band spin around the wrist from sideways jolts
+    side.set(1,0,0).applyQuaternion(anchor.quaternion);
+    ph.spinV+=h*(-ph.acc.dot(side)/(2*tScale)*0.15-40*ph.spin-5*ph.spinV);ph.spin+=h*ph.spinV;
+  }
+  ph.spin=THREE.MathUtils.clamp(ph.spin,-0.5,0.5);
+  anchor.position.copy(tPos).add(ph.o);
+  if(model)model.rotation.y=ph.spin;
+  // charms: pendulums hanging from their silver beads
+  anchor.updateMatrixWorld(true);
+  pendants.forEach(p=>{
+    const piv=p.pivot.getWorldPosition(tmp),L=p.len*tScale;
+    if(!p.pp){p.pp=piv.clone();p.pv=new THREE.Vector3();p.pa=new THREE.Vector3()}
+    const v=piv.clone().sub(p.pp).divideScalar(dt);p.pp.copy(piv);
+    const a=v.clone().sub(p.pv).divideScalar(dt);p.pv.lerp(v,0.4);p.pa.lerp(a,0.3);if(p.pa.length()>G*2)p.pa.setLength(G*2);
+    for(let i=0;i<sub;i++){
+      const s=Math.sin(p.th),c=Math.cos(p.th);
+      p.w+=h*(-(G+p.pa.y)/L*s-p.pa.x/L*c-3*p.w);p.th+=h*p.w;
+    }
+    p.th=THREE.MathUtils.clamp(p.th,-2.4,2.4);
+    p.obj.position.copy(piv);p.obj.position.z+=0.25*tScale;
+    p.obj.rotation.set(0,0,p.th);p.obj.scale.setScalar(tScale);
+  });
+}
 function loop(){
   requestAnimationFrame(loop);
   const now=performance.now();
@@ -314,12 +369,14 @@ function loop(){
     lastVideoTime=video.currentTime;
     const res=landmarker.detectForVideo(video,now);
     if(res.landmarks&&res.landmarks.length){updatePose(res.landmarks[0],res.worldLandmarks[0],now/1000);lastSeen=now;
-      if(!hasPose){anchor.position.copy(tPos);anchor.quaternion.copy(tQuat);anchor.scale.setScalar(tScale);hasPose=true;say('')}}
+      if(!hasPose){anchor.position.copy(tPos);anchor.quaternion.copy(tQuat);anchor.scale.setScalar(tScale);hasPose=true;say('');
+        ph.prev=null;ph.t=0;ph.o.set(0,0,0);ph.ov.set(0,0,0);ph.vel.set(0,0,0);ph.acc.set(0,0,0);pendants.forEach(p=>{p.pp=null;p.th=0;p.w=0})}}
   }
   const seen=now-lastSeen<300;
   anchor.visible=seen&&!!model;
   if(!seen&&hasPose){hasPose=false;say('Show your wrist and hand to the camera')}
-  if(seen){anchor.position.copy(tPos);anchor.quaternion.slerp(tQuat,0.6);anchor.scale.setScalar(tScale)}
+  if(seen){anchor.quaternion.slerp(tQuat,0.6);anchor.scale.setScalar(tScale);physics(now/1000)}
+  pendants.forEach(p=>p.obj.visible=anchor.visible);
   if(now-lastExp>400&&video.readyState>=2){lastExp=now;matchLight()}
   renderer.render(scene,camera);
 }
