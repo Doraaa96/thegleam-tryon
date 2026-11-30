@@ -3,85 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>The Gleam · Try On</title>
+<title>The Gleam · Design Yours</title>
+<meta name="description" content="Design your own name bracelet, bag charm or keychain from The Gleam, see it in 3D and try it on.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
-  :root{--accent:#d9467a;--ink:#2a2433;--card:rgba(255,255,255,.92);
-        --display:"Fredoka",system-ui,sans-serif;--body:"DM Sans",system-ui,-apple-system,sans-serif}
-  html,body{margin:0;height:100%;background:#111;color:var(--ink);font-family:var(--body);overflow:hidden;touch-action:none}
-  [hidden]{display:none!important}
-  #stage{position:fixed;inset:0}
-  video,#gl{position:absolute;inset:0;width:100%;height:100%}
-  video{object-fit:cover;background:#111}
-  video.mirror{transform:scaleX(-1)}
-  .bar{position:fixed;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;
-       padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));z-index:5;pointer-events:none}
-  .bar>*{pointer-events:auto}
-  .top{top:0;padding-top:max(10px,env(safe-area-inset-top))}
-  .bottom{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}
-  .pill{background:var(--card);border-radius:999px;padding:6px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-  input#name{font:700 1rem var(--display);letter-spacing:.08em;text-transform:uppercase;border:0;background:transparent;width:7.5em;color:var(--ink);outline:none}
-  select{font:500 .85rem var(--body);border:0;background:transparent;color:var(--ink);max-width:9em}
-  button{font:600 .88rem var(--body);border:0;border-radius:999px;padding:10px 14px;background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-  button.primary{background:var(--accent);color:#fff}
-  button[aria-pressed="true"]{background:var(--accent);color:#fff}
-  .seg{display:flex;gap:4px;background:var(--card);border-radius:999px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-  .seg button{box-shadow:none;background:transparent;padding:8px 12px}
-  .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
-  #status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--card);border-radius:16px;padding:14px 18px;
-          font-size:.95rem;text-align:center;max-width:80vw;z-index:4;pointer-events:none}
-  #start{position:fixed;inset:0;display:grid;place-items:center;z-index:6;background:linear-gradient(160deg,#f6e9f0,#e8e3f3)}
-  #start .card{text-align:center;max-width:330px;padding:24px}
-  #start h1{font:700 2rem var(--display);margin:0 0 4px}
-  #start p{margin:0 0 18px;color:#5e5670}
-  #diag{margin:14px 0 0;font-size:.8rem;color:#5e5670;min-height:2.6em}
+/* Layout: 3D stage (a velvet bead tray) beside a stepped order form; on phones the stage sits on top and stays in view */
+:root{
+  --bg:#f5f1f7; --surface:#ffffff; --fg:#2a2433; --muted:#6f6680; --line:#e4dcec;
+  --accent:#d9467a; --accent-ink:#ffffff; --chip:#f2edf6; --tray-a:#ddd8e4; --tray-b:#bdb7c8;
+  --display:"Fredoka","Nunito",system-ui,sans-serif; --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17141c; --surface:#221e29; --fg:#f1ecf6; --muted:#a69cb5; --line:#352f3f;
+  --accent:#f0679a; --accent-ink:#1a1016; --chip:#2c2734; --tray-a:#3a3642; --tray-b:#24212a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17141c; --surface:#221e29; --fg:#f1ecf6; --muted:#a69cb5; --line:#352f3f;
+  --accent:#f0679a; --accent-ink:#1a1016; --chip:#2c2734; --tray-a:#3a3642; --tray-b:#24212a; color-scheme:dark}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:max(12px,env(safe-area-inset-top,0px)) 40px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font:700 1.55rem var(--display);letter-spacing:-.01em;line-height:1}
+.brand small{display:block;font:500 .7rem var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.ig{font-size:.85rem;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+.stage{position:sticky;top:12px;border-radius:22px;overflow:hidden;height:min(76vh,680px);min-height:380px;
+  background:radial-gradient(120% 90% at 50% 25%,var(--tray-a),var(--tray-b));touch-action:none}
+.stage canvas{display:block;width:100%;height:100%;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.stage .tools{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stage .hint{position:absolute;left:12px;top:12px;font-size:.78rem;background:color-mix(in srgb,var(--surface) 82%,transparent);padding:5px 10px;border-radius:999px;pointer-events:none}
+.btn{font:600 .88rem var(--body);border:0;border-radius:999px;padding:9px 14px;background:var(--surface);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:var(--chip)}
+.btn:focus-visible,.sw:focus-visible,.card:focus-visible,.ch:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage .tools .spacer{flex:1}
+.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.step h2{margin:0;font:600 1.05rem var(--display);display:flex;align-items:center;gap:8px}
+.step h2 .n{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.78rem;display:grid;place-items:center;flex:none}
+.step h2 .extra{margin-left:auto;font:500 .78rem var(--body);color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.card{border:1.5px solid var(--line);background:var(--chip);border-radius:14px;padding:10px 12px;text-align:left;cursor:pointer;color:var(--fg);font:inherit}
+.card b{display:block;font:600 .95rem var(--display)}
+.card span{font-size:.78rem;color:var(--muted)}
+.card[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:uppercase;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box}
+.sub{font-size:.8rem;color:var(--muted);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.pal{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 12px 6px 6px;cursor:pointer;color:var(--fg);font:500 .85rem var(--body)}
+.pal i{width:40px;height:18px;border-radius:999px;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.pal[aria-pressed="true"]{border-color:var(--accent)}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--accent)}
+.slots{display:flex;gap:6px;background:var(--chip);padding:4px;border-radius:999px;align-self:flex-start;flex-wrap:wrap}
+.slots button{font:600 .82rem var(--body);border:0;background:transparent;color:var(--fg);padding:7px 12px;border-radius:999px;cursor:pointer}
+.slots button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.chosen{display:flex;flex-wrap:wrap;gap:6px;min-height:32px;align-items:center}
+.chosen .tag{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:999px;padding:4px 6px 4px 4px;font-size:.82rem}
+.chosen .tag img{width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.chosen .tag button{border:0;background:transparent;color:var(--muted);font-size:1rem;cursor:pointer;padding:0 4px;line-height:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.ch{border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:6px 6px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--fg);font:inherit;min-width:0}
+.ch img{width:64px;height:64px;display:block}
+.ch b{font:500 .78rem var(--body);text-align:center;overflow-wrap:anywhere}
+.ch span{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.ch[disabled]{opacity:.45;cursor:not-allowed}
+.sum table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.sum td{padding:5px 0;border-bottom:1px dashed var(--line)}
+.sum td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+.total{display:flex;justify-content:space-between;align-items:baseline;font:700 1.45rem var(--display);margin-top:2px}
+.actions{display:flex;flex-direction:column;gap:8px}
+.actions .btn{justify-content:center;padding:12px 16px;font-size:.95rem}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.88rem;max-width:min(90vw,420px);text-align:center;z-index:20}
+@media (max-width:820px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  .stage{position:sticky;top:0;height:46vh;min-height:300px;border-radius:0 0 20px 20px;margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));z-index:3}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div id="stage">
-  <video id="video" playsinline muted autoplay></video>
-  <canvas id="gl"></canvas>
-</div>
+<div class="wrap">
+  <header>
+    <div class="brand">the gleam<small>Bits by Beads · Design yours</small></div>
+    <a class="ig" id="igLink" href="https://www.instagram.com/thegleam_bitsbybeads/" target="_blank" rel="noopener">@thegleam_bitsbybeads</a>
+  </header>
 
-<div class="bar top">
-  <div class="pill"><select id="product" aria-label="Product"></select></div>
-  <div class="pill"><input id="name" maxlength="10" value="JASMINE" aria-label="Name"></div>
-  <div class="pill"><select id="charmSel" aria-label="Charm"></select></div>
-  <div class="pill"><select id="palette" aria-label="Letter colors">
-    <option value="rainbow">Rainbow</option><option value="pastel">Pastel</option>
-    <option value="classic">Red &amp; white</option><option value="ocean">Ocean</option><option value="berry">Berry</option>
-  </select></div>
-</div>
-<div class="bar bottom">
-  <div class="seg" id="placeSeg" hidden>
-    <button id="modeHand" type="button" aria-pressed="true">On my hand</button>
-    <button id="modeBag" type="button" aria-pressed="false">On a bag</button>
+  <div class="stage" id="stage">
+    <span class="hint" id="hint">Drag it to swing</span>
+    <div class="tools">
+      <button class="btn" id="shake" type="button">Shake</button>
+      <button class="btn" id="turn" type="button" aria-pressed="false">See the back</button>
+      <span class="spacer"></span>
+      <a class="btn primary" id="tryon" href="tryon.html">Try it on</a>
+    </div>
   </div>
-  <div class="seg">
-    <button id="sizeS" type="button">S</button>
-    <button id="sizeM" type="button" aria-pressed="true">M</button>
-    <button id="sizeL" type="button">L</button>
-  </div>
-  <button id="flip" type="button">Switch camera</button>
-</div>
-<div id="status" hidden></div>
 
-<div id="start">
-  <div class="card">
-    <h1>the gleam</h1>
-    <p>Try your bracelet, bag charm or keychain on, live.</p>
-    <button class="primary" id="go" type="button">Start camera</button>
-    <p id="diag"></p>
+  <div class="panel">
+    <section class="step">
+      <h2><span class="n">1</span>What are you making?</h2>
+      <div class="cards" id="products"></div>
+    </section>
+    <section class="step">
+      <h2><span class="n">2</span>Name<span class="extra" id="count"></span></h2>
+      <input id="name" maxlength="10" autocomplete="off" spellcheck="false" aria-label="Name on your piece">
+      <p class="sub">Up to 10 letters, A–Z.</p>
+    </section>
+    <section class="step">
+      <h2><span class="n">3</span>Letter colours</h2>
+      <div class="row" id="palettes"></div>
+    </section>
+    <section class="step">
+      <h2><span class="n">4</span>Charms<span class="extra" id="slotInfo"></span></h2>
+      <div class="slots" id="slots"></div>
+      <div class="chosen" id="chosen"></div>
+      <div class="grid" id="charms"></div>
+    </section>
+    <section class="step" id="ringStep">
+      <h2><span class="n">5</span>Clip ring</h2>
+      <div class="row" id="rings"></div>
+    </section>
+    <section class="step" id="ribbonStep">
+      <h2><span class="n">6</span>Ribbon</h2>
+      <div class="row" id="ribbons"></div>
+    </section>
+    <section class="step sum">
+      <h2><span class="n" id="sumN">7</span>Your order</h2>
+      <table id="sheet"></table>
+      <div class="total"><span>Total</span><span id="total"></span></div>
+      <div class="actions">
+        <a class="btn primary" id="wa" href="#" target="_blank" rel="noopener" hidden>Order on WhatsApp</a>
+        <button class="btn primary" id="copyOrder" type="button">Copy order &amp; message us on Instagram</button>
+        <button class="btn ghost" id="copyLink" type="button">Copy link to this design</button>
+      </div>
+      <p class="sub" id="orderNote">The button copies your order and opens our Instagram. Paste it in a DM to @thegleam_bitsbybeads and we'll confirm the price and delivery.</p>
+    </section>
   </div>
 </div>
+<div class="toast" id="toast" hidden></div>
 
-<script>
-  (function(){var d=document.getElementById('diag'),t=Date.now();window.__early=setInterval(function(){
-    if(window.__moduleRan){clearInterval(window.__early);return}
-    d.textContent='Loading page scripts… · '+((Date.now()-t)/1000).toFixed(1)+'s'},250)})();
-</script>
-<script src="https://cdn.jsdelivr.net/npm/jsfeat@0.0.8/build/jsfeat-min.js"></script>
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -91,661 +154,203 @@
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {FilesetResolver, HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+import {PALETTES,COLORS,CHARMS,PRODUCTS,PRICING,SHOP,loadCatalog,readDesign,designQuery,priceOf,palette,colorOf,
+        charm,braceletBeads,createHangRig,stepPendant,disposeTree} from './gleam.js';
 
-/* =====================================================================
-   0. Step log under the Start button
-   ===================================================================== */
-window.__moduleRan=true;
 const $=id=>document.getElementById(id);
-const t0=performance.now();let stage='Page loaded';
-const sec=()=>((performance.now()-t0)/1000).toFixed(1)+'s';
-function step(msg){stage=msg;$('diag').textContent=msg+' · '+sec()}
-setInterval(()=>{if(!$('start').hidden)$('diag').textContent=stage+' · '+sec()},250);
-addEventListener('error',e=>step('Error: '+(e.message||e.type)));
-addEventListener('unhandledrejection',e=>step('Error: '+((e.reason&&e.reason.message)||e.reason)));
+const d=readDesign();
+let slot=null; // which charm slot new charms go into
+const money=n=>`${PRICING.currency} ${n.toFixed(2)}`;
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2800)}
 
-/* =====================================================================
-   1. CATALOG — the plug-and-play part.
-   Add a charm: one line in CHARMS (built-in shape, or a scanned .glb file).
-   Add a product: one entry in PRODUCTS listing its parts top to bottom.
-   A catalog.json next to this page (same shape) is merged in automatically.
-   ===================================================================== */
-const PALETTES={
-  rainbow:['#e8433a','#f39a1e','#f4cf2e','#3aa65a','#2f7fd8','#8b5cd6'],
-  pastel:['#f4a3c2','#b9a2ea','#ffffff','#f7c8dc','#a8c8f0'],
-  classic:['#d93a35','#ffffff'],
-  ocean:['#2f6fd0','#ffffff','#1c3d7a','#7fb6f0'],
-  berry:['#c2336b','#7c3aa8','#f08bb0']
-};
-const COLORS={yellow:'#f2c230',pink:'#f29bbd',lilac:'#b9a2ea',sky:'#7fc0ec',white:'#f4f4f4',green:'#3aa65a',red:'#d9363a',navy:'#20356e',black:'#222222',blue:'#3c6fd1'};
-const CHARMS={
-  // id: {label, shape (built-in)} or {label, glb:'charms/file.glb', h: height in charm units (≈1.6 cm each)}
-  smiley:{label:'Smiley coin',shape:'smiley'},
-  flower:{label:'Flower',shape:'flower'},
-  heart:{label:'Heart',shape:'heart'},
-  star:{label:'Star',shape:'star'},
-  checker:{label:'Checker cube',shape:'checker'},
-  pearl:{label:'Pearl',shape:'pearl'}
-};
-const PRODUCTS={
-  bracelet:{label:'Name bracelet',mode:'wrist'},
-  bagcharm:{label:'Bag charm',mode:'hang',
-    parts:['clipring','tag','ribbon','charm:top','letters','charm:bottom','cordend']},
-  keychain:{label:'Keychain',mode:'hang',
-    parts:['splitring','link','link','link','charm:top','letters','charm:bottom']}
-};
-
-/* design from the link, e.g. ?product=bagcharm&name=JASMINE&palette=rainbow&top=smiley&bottom=heart&ring=yellow&ribbon=pink */
-const q=new URLSearchParams(location.search);
-const cfg={
-  product:q.get('product')||'bracelet',
-  name:(q.get('name')||'JASMINE').toUpperCase().replace(/[^A-Z]/g,'').slice(0,10)||'NAME',
-  palette:PALETTES[q.get('palette')]?q.get('palette'):'rainbow',
-  left:q.get('left')||'smiley', right:q.get('right')||'heart',
-  top:q.get('top')||'smiley', bottom:q.get('bottom')||'heart',
-  ring:q.get('ring')||'yellow', ribbon:q.get('ribbon')||'pink',
-  size:1, place:'hand'
-};
-
-/* =====================================================================
-   2. Renderer in screen pixels (orthographic): x right, y up, z toward you
-   ===================================================================== */
-const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
+/* ---------------- 3D stage ---------------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
-const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(0.3,1,1);scene.add(sun);
-scene.add(new THREE.AmbientLight(0xffffff,0.4));
-const camera=new THREE.OrthographicCamera(0,1,0,-1,-5000,5000);
-let W=1,H=1;
-function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);
-  camera.left=0;camera.right=W;camera.top=0;camera.bottom=-H;camera.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(2,4,6);scene.add(key);
+scene.add(new THREE.AmbientLight(0xffffff,0.35));
+const camera=new THREE.PerspectiveCamera(30,1,0.1,100);
+const CAM_D=12;let view=0,viewT=0; // 0 front, π back
+const visH=()=>2*CAM_D*Math.tan(THREE.MathUtils.degToRad(15));
+function resize(){const r=stage.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
 
-/* =====================================================================
-   3. Parts: materials, 3D letters, charms, rings, ribbon, tag
-   ===================================================================== */
-const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:new THREE.Color(c),roughness:0.35,metalness:0,envMapIntensity:0.8},o||{}));
-const metal=()=>mat('#d9dce2',{metalness:0.9,roughness:0.2});
-const plastic=c=>new THREE.MeshPhysicalMaterial({color:new THREE.Color(c),roughness:0.38,clearcoat:0.7,clearcoatRoughness:0.25,envMapIntensity:0.8});
-const shade=(hex,f)=>'#'+new THREE.Color(hex).multiplyScalar(f).getHexString();
-function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+// hook it hangs from
+const hook=new THREE.Group();
+{const m=new THREE.MeshStandardMaterial({color:'#cfd2d8',metalness:0.9,roughness:0.25});
+ const peg=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.9,16),m);peg.rotation.x=Math.PI/2;peg.position.z=-0.35;hook.add(peg);
+ const tip=new THREE.Mesh(new THREE.SphereGeometry(0.075,16,12),m);tip.position.z=0.1;hook.add(tip);}
+scene.add(hook);
+const hang=createHangRig(scene);
+const brace={group:new THREE.Group(),model:null,pendants:[],spin:0,spinV:0.5};scene.add(brace.group);
+let unit=0.35,G=1,rest=new THREE.Vector3(),anchor=new THREE.Vector3(),anchorV=new THREE.Vector3(),dragging=false;
 
-const GLYPHS={"upm":1000,"g":{"A":{"w":711,"d":"M 690 118 Q 705 88 706 67 Q 707 46 693 30 Q 679 14 648 -2 Q 600 -25 574 -16 Q 548 -8 525 41 L 479 136 L 233 136 L 187 40 Q 163 -7 137 -16 Q 111 -24 64 -1 Q 33 14 18 30 Q 4 46 5 67 Q 6 88 21 118 L 272 638 Q 284 662 308 676 Q 331 691 356 691 Q 374 691 390 684 Q 405 678 418 666 Q 431 654 439 637 Z M 402 292 L 355 389 L 308 292 Z"},"B":{"w":609,"d":"M 121 -8 Q 76 -8 57 6 Q 38 19 34 40 Q 30 62 30 85 L 30 601 Q 30 623 34 644 Q 38 665 57 678 Q 76 692 122 692 L 356 692 Q 417 692 465 662 Q 513 633 541 584 Q 569 535 569 478 Q 569 459 566 440 Q 562 420 554 402 Q 547 383 536 366 Q 553 345 565 320 Q 577 296 583 270 Q 589 245 589 219 Q 588 171 570 130 Q 553 88 522 58 Q 491 27 451 10 Q 411 -8 366 -8 Z M 213 175 L 356 175 Q 363 175 375 178 Q 387 180 396 192 Q 406 203 406 230 Q 406 244 404 254 Q 401 263 396 268 Q 391 274 384 276 Q 378 279 370 280 Q 361 281 351 281 L 338 281 Q 298 281 281 298 Q 264 315 264 358 Q 264 399 282 416 Q 301 432 343 432 L 355 432 Q 363 432 369 433 Q 375 434 378 438 Q 382 442 384 450 Q 386 457 386 470 Q 386 493 376 501 Q 365 509 334 509 L 213 509 Z"},"C":{"w":631,"d":"M 376 -19 Q 337 -19 289 -6 Q 241 6 192 33 Q 144 60 104 103 Q 63 146 38 206 Q 14 266 14 345 Q 14 421 38 479 Q 63 537 103 579 Q 143 621 192 647 Q 240 673 289 686 Q 338 698 379 698 Q 430 698 469 686 Q 508 673 532 660 Q 557 646 563 642 Q 583 629 600 614 Q 618 598 618 572 Q 618 559 612 545 Q 607 531 596 516 Q 576 488 558 475 Q 541 462 524 462 Q 511 462 499 468 Q 487 474 470 485 Q 463 490 452 496 Q 441 503 422 508 Q 403 514 372 514 Q 346 514 316 504 Q 285 495 258 474 Q 231 454 214 420 Q 197 387 197 340 Q 197 292 214 259 Q 232 226 259 206 Q 286 185 316 176 Q 347 166 372 166 Q 398 166 416 170 Q 434 175 448 183 Q 463 191 475 199 Q 486 207 499 213 Q 512 219 525 219 Q 542 219 559 205 Q 576 191 595 162 Q 606 145 612 130 Q 617 116 617 104 Q 617 79 600 64 Q 582 49 562 37 Q 555 33 532 19 Q 509 5 470 -7 Q 431 -19 376 -19 Z"},"D":{"w":655,"d":"M 119 -8 Q 76 -8 57 5 Q 38 18 33 39 Q 28 60 28 84 L 28 601 Q 28 623 32 644 Q 36 665 55 678 Q 74 692 120 691 L 292 691 Q 363 691 426 664 Q 489 637 538 590 Q 586 542 614 479 Q 641 416 641 345 Q 641 272 614 208 Q 586 144 538 96 Q 489 47 426 20 Q 362 -8 289 -8 Z M 211 175 L 292 175 Q 337 175 375 198 Q 413 220 436 258 Q 458 295 458 341 Q 458 387 436 425 Q 413 463 375 486 Q 337 508 291 508 L 211 508 Z"},"E":{"w":603,"d":"M 129 -9 Q 84 -9 65 4 Q 46 18 42 40 Q 38 61 38 83 L 38 600 Q 38 652 58 672 Q 79 691 132 691 L 498 691 Q 521 691 542 687 Q 562 683 576 664 Q 589 645 589 599 Q 589 554 576 535 Q 562 516 541 512 Q 520 508 497 508 L 221 508 L 221 419 L 406 419 Q 429 419 447 416 Q 465 412 476 396 Q 487 380 487 340 Q 487 302 476 286 Q 465 269 446 266 Q 427 263 404 263 L 221 263 L 221 174 L 498 174 Q 521 174 542 170 Q 562 166 576 147 Q 589 128 589 82 Q 589 37 576 18 Q 562 -1 541 -5 Q 520 -9 497 -9 Z"},"F":{"w":613,"d":"M 129 -9 Q 84 -9 65 4 Q 46 18 42 40 Q 38 61 38 83 L 38 600 Q 38 652 58 672 Q 79 691 132 691 L 498 691 Q 521 691 542 687 Q 562 683 575 664 Q 588 645 588 599 Q 588 554 574 535 Q 561 516 540 512 Q 519 508 496 508 L 221 508 L 221 419 L 405 419 Q 428 419 446 416 Q 465 412 476 396 Q 486 379 486 339 Q 486 301 475 285 Q 464 269 446 266 Q 427 263 404 263 L 221 263 L 221 82 Q 221 60 217 39 Q 213 18 194 4 Q 175 -9 129 -9 Z"},"G":{"w":719,"d":"M 387 -19 Q 315 -19 252 10 Q 188 39 139 90 Q 90 141 62 208 Q 35 275 35 351 Q 35 424 63 488 Q 91 551 140 600 Q 190 648 255 676 Q 320 703 394 703 Q 426 703 463 697 Q 500 691 536 678 Q 571 666 597 648 Q 618 634 636 618 Q 653 602 653 578 Q 653 566 647 552 Q 641 538 630 522 Q 611 494 592 482 Q 573 469 556 469 Q 545 469 534 474 Q 522 480 502 492 Q 496 496 479 502 Q 462 509 438 514 Q 415 520 389 520 Q 342 520 303 498 Q 264 475 241 436 Q 218 397 218 349 Q 218 300 242 258 Q 266 217 306 192 Q 345 166 391 166 Q 409 166 426 167 Q 444 168 461 171 Q 478 174 491 179 L 491 265 L 417 265 Q 399 265 383 268 Q 367 272 357 288 Q 347 304 347 343 Q 347 382 358 398 Q 369 414 386 417 Q 403 420 420 420 L 595 420 Q 635 419 651 406 Q 667 392 670 373 Q 674 354 674 333 L 674 128 Q 674 100 650 70 Q 626 41 585 20 Q 560 7 529 -2 Q 498 -10 462 -14 Q 427 -19 387 -19 Z"},"H":{"w":650,"d":"M 530 -8 Q 485 -8 466 6 Q 447 19 443 40 Q 439 62 439 84 L 439 263 L 211 263 L 211 83 Q 211 61 207 40 Q 203 19 184 6 Q 165 -8 119 -8 Q 74 -8 55 6 Q 36 19 32 40 Q 28 62 28 84 L 28 600 Q 28 622 32 643 Q 36 664 55 678 Q 74 691 120 691 Q 166 691 184 678 Q 203 664 207 643 Q 211 622 211 599 L 211 419 L 439 419 L 439 600 Q 439 622 443 643 Q 447 664 466 678 Q 485 691 531 691 Q 577 691 596 678 Q 614 664 618 643 Q 622 622 622 599 L 622 83 Q 622 61 618 40 Q 614 19 595 6 Q 576 -8 530 -8 Z"},"I":{"w":239,"d":"M 119 -9 Q 74 -9 55 4 Q 36 18 32 40 Q 28 61 28 83 L 28 600 Q 28 622 32 643 Q 36 664 55 678 Q 74 691 120 691 Q 166 691 184 678 Q 203 664 207 643 Q 211 622 211 599 L 211 82 Q 211 60 207 39 Q 203 18 184 4 Q 165 -9 119 -9 Z"},"J":{"w":531,"d":"M 232 -19 Q 190 -19 156 -7 Q 122 5 98 21 Q 75 37 63 49 L 50 61 Q 37 75 26 90 Q 15 104 15 123 Q 15 139 24 156 Q 32 172 50 191 Q 67 209 83 218 Q 99 227 115 227 Q 135 227 152 215 Q 168 203 181 189 Q 185 186 192 180 Q 199 175 210 170 Q 221 166 237 166 Q 253 166 266 172 Q 280 177 290 188 Q 299 198 304 212 Q 309 227 309 245 L 309 592 Q 309 615 314 638 Q 318 661 338 676 Q 357 691 403 691 Q 447 691 466 677 Q 484 663 488 642 Q 493 620 493 598 L 493 238 Q 493 185 473 138 Q 453 92 417 56 Q 381 21 334 1 Q 286 -19 232 -19 Z"},"K":{"w":597,"d":"M 131 -9 Q 86 -9 67 4 Q 48 18 44 40 Q 40 61 40 83 L 40 600 Q 40 622 44 643 Q 48 664 67 678 Q 86 691 132 691 Q 178 691 196 678 Q 215 664 219 643 Q 223 622 223 599 L 223 461 L 397 660 Q 420 685 440 695 Q 460 705 481 699 Q 502 693 527 669 Q 568 632 569 604 Q 570 576 536 540 L 340 340 L 537 143 Q 574 106 572 76 Q 569 47 528 13 Q 498 -11 477 -17 Q 456 -23 438 -12 Q 420 -2 398 24 L 223 223 L 223 82 Q 223 60 219 39 Q 215 18 196 4 Q 177 -9 131 -9 Z"},"L":{"w":569,"d":"M 141 -9 Q 96 -9 77 4 Q 58 18 54 40 Q 50 61 50 83 L 50 600 Q 50 622 54 643 Q 58 664 77 678 Q 96 691 142 691 Q 188 691 206 678 Q 225 664 229 643 Q 233 622 233 599 L 233 147 L 477 147 Q 496 147 514 144 Q 531 141 542 124 Q 554 108 554 69 Q 554 31 542 14 Q 530 -2 512 -6 Q 495 -9 476 -9 Z"},"M":{"w":809,"d":"M 118 -8 Q 74 -8 55 5 Q 36 18 32 39 Q 28 60 28 84 L 28 600 Q 28 622 32 642 Q 36 663 55 676 Q 74 690 120 690 Q 151 690 166 686 Q 180 682 186 676 Q 193 670 200 662 L 404 400 L 607 661 Q 617 672 626 678 Q 634 684 648 687 Q 663 690 690 690 Q 735 690 754 676 Q 773 663 777 642 Q 781 621 781 598 L 781 82 Q 781 60 777 39 Q 773 18 754 5 Q 735 -8 689 -8 Q 644 -8 625 6 Q 606 19 602 40 Q 598 62 598 84 L 598 368 L 481 209 L 469 194 Q 461 184 446 176 Q 431 168 404 168 Q 377 168 362 176 Q 346 184 338 194 Q 330 203 326 209 L 210 367 L 210 82 Q 210 60 206 39 Q 202 18 183 5 Q 164 -8 118 -8 Z"},"N":{"w":670,"d":"M 118 -9 Q 74 -9 55 4 Q 36 18 32 39 Q 28 60 28 83 L 28 602 Q 28 624 32 644 Q 36 664 56 677 Q 75 690 120 690 Q 164 690 180 679 Q 196 668 209 651 L 459 315 L 459 602 Q 459 624 464 644 Q 468 664 487 677 Q 506 690 551 690 Q 597 690 616 676 Q 634 663 638 642 Q 642 621 642 598 L 642 82 Q 642 60 638 39 Q 634 18 615 4 Q 596 -9 550 -9 Q 516 -9 498 -4 Q 481 2 469 18 L 210 360 L 210 82 Q 210 60 206 39 Q 202 18 183 4 Q 164 -9 118 -9 Z"},"O":{"w":721,"d":"M 365 -20 Q 292 -20 228 8 Q 165 35 117 84 Q 69 133 42 198 Q 14 262 14 335 Q 14 411 40 477 Q 67 543 114 593 Q 161 643 224 671 Q 286 699 357 699 Q 430 699 494 672 Q 557 644 605 595 Q 653 546 680 480 Q 707 415 707 339 Q 707 265 680 200 Q 654 135 606 86 Q 559 36 498 8 Q 436 -20 365 -20 Z M 360 163 Q 394 163 424 176 Q 454 190 476 214 Q 499 237 512 270 Q 524 302 524 339 Q 524 376 511 408 Q 498 440 476 464 Q 453 489 424 502 Q 394 516 361 516 Q 327 516 298 502 Q 268 489 246 464 Q 223 440 210 408 Q 197 376 197 339 Q 197 303 210 271 Q 223 239 246 214 Q 268 190 298 176 Q 327 163 360 163 Z"},"P":{"w":595,"d":"M 126 -8 Q 81 -8 62 6 Q 43 19 39 40 Q 35 62 35 84 L 35 600 Q 35 622 39 643 Q 43 664 62 678 Q 81 691 127 691 L 326 691 Q 364 691 408 676 Q 452 660 492 628 Q 531 596 556 548 Q 581 500 581 434 Q 581 369 556 321 Q 531 273 492 242 Q 452 210 408 194 Q 364 179 325 179 L 218 179 L 218 83 Q 218 61 214 40 Q 210 19 191 6 Q 172 -8 126 -8 Z M 218 362 L 326 362 Q 339 362 356 368 Q 373 375 386 391 Q 399 407 399 435 Q 399 456 389 472 Q 379 489 362 498 Q 346 508 325 508 L 218 508 Z"},"Q":{"w":782,"d":"M 719 158 Q 762 130 767 102 Q 772 75 741 31 Q 719 0 701 -11 Q 683 -22 662 -16 Q 642 -10 614 8 L 558 44 Q 517 14 468 -3 Q 419 -20 365 -20 Q 292 -20 228 8 Q 165 35 117 84 Q 69 133 42 198 Q 14 262 14 335 Q 14 411 40 477 Q 67 543 114 593 Q 161 643 224 671 Q 286 699 357 699 Q 430 699 494 672 Q 557 644 605 595 Q 653 546 680 480 Q 707 415 707 339 Q 707 299 698 261 Q 690 223 674 188 Z M 360 163 Q 394 163 424 176 Q 454 190 476 214 Q 499 237 512 270 Q 524 302 524 339 Q 524 376 511 408 Q 498 440 476 464 Q 453 489 424 502 Q 394 516 361 516 Q 327 516 297 502 Q 267 489 244 464 Q 222 440 210 408 Q 197 376 197 339 Q 197 302 210 270 Q 223 238 246 214 Q 268 190 298 176 Q 327 163 360 163 Z"},"R":{"w":604,"d":"M 126 -8 Q 81 -8 62 6 Q 43 19 39 40 Q 35 62 35 84 L 35 600 Q 35 622 39 643 Q 43 664 62 678 Q 81 691 127 691 L 328 691 Q 366 691 410 676 Q 454 660 493 628 Q 532 596 557 548 Q 582 500 582 434 Q 582 388 568 348 Q 555 308 529 276 Q 513 257 494 241 L 566 144 Q 586 115 592 95 Q 597 75 586 57 Q 575 39 545 16 Q 500 -18 474 -12 Q 448 -5 418 35 L 311 180 L 218 180 L 218 83 Q 218 61 214 40 Q 210 19 191 6 Q 172 -8 126 -8 Z M 218 362 L 328 362 Q 337 362 350 366 Q 362 369 373 378 Q 384 386 392 400 Q 399 414 399 435 Q 399 456 389 472 Q 379 489 362 498 Q 346 508 326 508 L 218 508 Z"},"S":{"w":542,"d":"M 271 -19 Q 210 -19 168 -4 Q 125 11 98 32 Q 71 52 57 69 Q 43 86 40 90 Q 20 115 16 135 Q 11 155 22 175 Q 32 195 57 219 Q 80 241 102 244 Q 124 246 146 234 Q 167 222 187 199 Q 211 172 228 162 Q 245 153 267 153 Q 294 153 311 160 Q 328 166 336 180 Q 344 193 344 214 Q 344 231 327 240 Q 310 250 282 257 Q 255 264 221 272 Q 187 281 154 295 Q 134 303 115 315 Q 96 327 80 342 Q 63 358 51 380 Q 39 401 32 428 Q 26 455 26 489 Q 26 550 56 598 Q 87 646 140 674 Q 194 702 262 702 Q 311 702 346 694 Q 381 686 404 675 Q 426 664 438 654 Q 450 645 453 642 Q 486 612 489 590 Q 492 569 465 529 Q 435 486 406 480 Q 377 475 339 499 Q 331 505 323 512 Q 315 520 302 526 Q 288 531 261 531 Q 251 531 241 528 Q 231 524 224 518 Q 217 513 212 505 Q 208 497 208 488 Q 208 467 224 456 Q 240 444 266 438 Q 293 432 325 426 Q 357 420 390 410 Q 417 401 442 387 Q 467 373 486 351 Q 505 329 516 296 Q 528 264 528 217 Q 528 152 503 106 Q 478 61 438 34 Q 399 6 354 -6 Q 310 -19 271 -19 Z"},"T":{"w":640,"d":"M 549 692 Q 568 692 585 689 Q 602 686 614 670 Q 625 654 625 615 Q 625 577 614 560 Q 602 544 584 541 Q 567 538 548 538 L 410 538 L 410 80 Q 410 58 406 38 Q 402 17 384 4 Q 365 -9 319 -9 Q 275 -9 256 4 Q 237 18 234 38 Q 230 59 230 81 L 230 538 L 91 538 Q 73 538 56 542 Q 38 545 26 561 Q 15 577 15 616 Q 15 654 26 670 Q 38 686 56 689 Q 74 692 92 692 Z"},"U":{"w":675,"d":"M 336 -20 Q 260 -20 202 10 Q 145 41 106 91 Q 67 141 48 201 Q 28 261 28 320 L 28 600 Q 28 623 32 644 Q 36 665 55 678 Q 74 692 120 692 Q 166 692 185 678 Q 204 665 208 644 Q 212 623 212 599 L 212 320 Q 212 287 223 251 Q 234 215 262 190 Q 289 164 339 164 Q 377 164 405 184 Q 433 203 448 238 Q 464 274 464 321 L 464 605 Q 464 627 468 646 Q 473 666 492 679 Q 511 692 556 692 Q 602 692 620 678 Q 639 664 643 643 Q 647 622 647 599 L 647 318 Q 647 258 627 198 Q 607 139 568 90 Q 528 40 470 10 Q 412 -20 336 -20 Z"},"V":{"w":728,"d":"M 366 -8 Q 333 -8 310 4 Q 287 17 276 42 L 39 563 Q 20 607 30 632 Q 39 658 85 680 Q 117 698 140 698 Q 162 699 178 684 Q 194 669 206 638 L 364 249 L 522 638 Q 535 669 551 684 Q 567 699 590 698 Q 613 697 643 680 Q 693 656 701 632 Q 709 607 689 563 L 452 42 Q 442 20 418 6 Q 395 -8 366 -8 Z"},"W":{"w":947,"d":"M 290 -8 Q 258 -8 240 5 Q 222 18 214 34 Q 206 49 204 54 L 24 570 Q 9 620 20 644 Q 30 669 82 686 Q 116 697 137 696 Q 158 695 172 679 Q 186 663 197 629 L 301 325 L 383 624 Q 386 634 394 650 Q 401 666 419 678 Q 437 691 471 691 Q 509 691 528 677 Q 546 663 553 647 Q 560 631 563 623 L 645 323 L 749 629 Q 760 662 774 678 Q 787 695 809 697 Q 831 699 865 687 Q 901 674 916 660 Q 931 645 932 624 Q 932 603 922 570 L 743 54 Q 741 48 734 33 Q 726 18 708 5 Q 690 -8 656 -8 Q 622 -8 603 8 Q 584 23 576 40 Q 568 56 567 59 L 473 367 L 379 60 Q 378 55 370 38 Q 362 22 344 7 Q 325 -8 290 -8 Z"},"X":{"w":689,"d":"M 641 16 Q 614 -8 594 -16 Q 573 -23 554 -14 Q 535 -4 512 22 L 345 206 L 177 22 Q 155 -4 136 -14 Q 116 -23 96 -16 Q 75 -8 48 16 Q 8 52 8 80 Q 9 107 43 144 L 222 341 L 42 538 Q 9 573 8 602 Q 8 631 47 667 Q 74 692 94 700 Q 115 707 134 698 Q 154 688 176 661 L 345 476 L 513 661 Q 536 688 555 698 Q 574 707 594 700 Q 615 692 642 667 Q 682 631 681 602 Q 680 573 647 538 L 467 341 L 646 144 Q 680 107 681 80 Q 682 52 641 16 Z"},"Y":{"w":638,"d":"M 584 676 Q 628 646 632 618 Q 636 591 610 553 L 411 255 L 411 80 Q 411 58 407 37 Q 403 16 384 2 Q 365 -11 319 -11 Q 273 -11 254 2 Q 235 16 231 38 Q 227 59 227 82 L 227 255 L 28 553 Q 0 592 6 620 Q 12 648 55 676 Q 86 697 108 700 Q 130 704 148 692 Q 166 679 183 651 L 316 437 L 455 651 Q 474 680 492 692 Q 509 704 531 700 Q 553 696 584 676 Z"},"Z":{"w":598,"d":"M 105 -11 Q 67 -11 40 16 Q 14 42 14 82 Q 14 96 17 108 Q 20 119 27 127 L 305 512 L 109 512 Q 87 512 65 516 Q 43 519 28 538 Q 14 556 14 600 Q 14 646 28 665 Q 41 684 62 688 Q 84 692 106 692 L 480 692 Q 518 692 544 665 Q 571 638 571 598 Q 571 584 568 572 Q 565 561 558 553 L 280 168 L 494 168 Q 516 168 536 164 Q 557 160 570 142 Q 584 123 584 80 Q 584 35 570 16 Q 557 -3 536 -7 Q 515 -11 492 -11 Z"}}};
-const letterGeoCache={};
-function letterGeo(ch){
-  if(letterGeoCache[ch])return letterGeoCache[ch];
-  const g=GLYPHS.g[ch],t=g.d.split(' '),sp=new THREE.ShapePath();let i=0;const n=()=>parseFloat(t[i++]);
-  while(i<t.length){const c=t[i++];
-    if(c==='M')sp.moveTo(n(),n());else if(c==='L')sp.lineTo(n(),n());
-    else if(c==='Q'){const a=n(),b=n(),x=n(),y=n();sp.quadraticCurveTo(a,b,x,y)}
-    else if(c==='C'){const a=n(),b=n(),c2=n(),d=n(),x=n(),y=n();sp.bezierCurveTo(a,b,c2,d,x,y)}}
-  const geo=new THREE.ExtrudeGeometry(sp.toShapes(),{depth:260,bevelEnabled:true,bevelThickness:70,bevelSize:38,bevelSegments:5,curveSegments:8});
-  geo.computeBoundingBox();const bb=geo.boundingBox,k=0.78/(bb.max.y-bb.min.y);
-  geo.center();geo.scale(k,k,k);geo.computeVertexNormals();
-  return letterGeoCache[ch]=geo;
-}
-function letterBead(ch,color){const g=new THREE.Group();g.add(new THREE.Mesh(letterGeo(ch),plastic(color)));g.userData.h=0.8;return g}
-function extruded(shape,color,depth){const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:0.06,bevelSize:0.05,bevelSegments:5,curveSegments:24});g.center();return new THREE.Mesh(g,mat(color))}
-function builtinCharm(shape){
-  const grp=new THREE.Group();
-  if(shape==='smiley'){const col='#f2c230',r=0.36,d=0.2;
-    grp.add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,d,48).rotateX(Math.PI/2),mat(col)));
-    const tex=canvasTex(256,256,(g,w)=>{g.fillStyle=col;g.fillRect(0,0,w,w);g.strokeStyle=g.fillStyle=shade(col,0.72);g.lineWidth=14;g.lineCap='round';
-      g.beginPath();g.arc(128,128,108,0,Math.PI*2);g.stroke();
-      g.beginPath();g.ellipse(95,100,11,22,0,0,Math.PI*2);g.fill();g.beginPath();g.ellipse(161,100,11,22,0,0,Math.PI*2);g.fill();
-      g.beginPath();g.arc(128,128,62,0.2*Math.PI,0.8*Math.PI);g.stroke()});
-    [1,-1].forEach(sd=>{const f=new THREE.Mesh(new THREE.CircleGeometry(r,48),mat('#fff',{map:tex}));f.position.z=sd*(d/2+0.002);if(sd<0)f.rotation.y=Math.PI;grp.add(f)});
-  }else if(shape==='flower'){const s=new THREE.Shape(),N=200;
-    for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,rr=0.27+0.11*Math.pow(Math.abs(Math.cos(2.5*a)),0.6);i?s.lineTo(rr*Math.sin(a),rr*Math.cos(a)):s.moveTo(rr*Math.sin(a),rr*Math.cos(a))}
-    grp.add(extruded(s,'#b9a2ea',0.16));
-  }else if(shape==='heart'){const s=new THREE.Shape();s.moveTo(0,-0.32);
-    s.bezierCurveTo(-0.08,-0.24,-0.4,-0.06,-0.4,0.12);s.bezierCurveTo(-0.4,0.3,-0.2,0.38,0,0.2);
-    s.bezierCurveTo(0.2,0.38,0.4,0.3,0.4,0.12);s.bezierCurveTo(0.4,-0.06,0.08,-0.24,0,-0.32);
-    grp.add(extruded(s,'#e9507f',0.2));
-  }else if(shape==='star'){const s=new THREE.Shape();
-    for(let i=0;i<=10;i++){const a=i/10*Math.PI*2,rr=i%2?0.17:0.4;i?s.lineTo(rr*Math.sin(a),rr*Math.cos(a)):s.moveTo(rr*Math.sin(a),rr*Math.cos(a))}
-    grp.add(extruded(s,'#8fc7f2',0.18));
-  }else if(shape==='checker'){const tex=canvasTex(128,128,g=>{for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=(x+y)%2?'#fff':'#2f8a4c';g.fillRect(x*32,y*32,32,32)}});
-    grp.add(new THREE.Mesh(new RoundedBoxGeometry(0.46,0.46,0.46,4,0.07),mat('#fff',{map:tex,roughness:0.2})));
-  }else{grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.22,40,28),mat('#fbf6f2',{roughness:0.12,metalness:0.15})))}
-  return grp;
-}
-/* scanned charms: a .glb is scaled to the catalog height and swapped in when it arrives */
-const gltf=new GLTFLoader(),glbCache={};
-function charm(id){
-  const c=CHARMS[id];if(!c)return null;
-  const grp=new THREE.Group();
-  if(c.glb){
-    const h=c.h||0.7;grp.userData.h=h;
-    const ph=new THREE.Mesh(new THREE.SphereGeometry(h*0.35,16,12),mat('#ddd',{transparent:true,opacity:0.5}));grp.add(ph);
-    (glbCache[c.glb]||(glbCache[c.glb]=new Promise((res,rej)=>gltf.load(c.glb,g=>res(g.scene),undefined,rej)))).then(src=>{
-      const m=src.clone(true),box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
-      const k=h/Math.max(sz.y,1e-6);m.position.copy(ctr).multiplyScalar(-k);m.scale.setScalar(k);
-      grp.remove(ph);grp.add(m);
-    }).catch(()=>{});
-    return grp;
-  }
-  grp.add(builtinCharm(c.shape));
-  grp.userData.h=new THREE.Box3().setFromObject(grp).getSize(new THREE.Vector3()).y;
-  return grp;
-}
-function clipRing(color){const g=new THREE.Group(),r=0.5;
-  g.add(new THREE.Mesh(new THREE.TorusGeometry(r,0.085,24,72),mat(color,{roughness:0.2})));
-  const gate=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.06,24).rotateX(Math.PI/2),mat(shade(color,0.9)));gate.position.set(r,0,0);g.add(gate);
-  g.userData={h:1.0,ring:r};return g}
-function splitRing(){const g=new THREE.Group(),r=0.48;
-  [0,0.035].forEach(z=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,0.035,12,72),metal());m.position.z=z;g.add(m)});
-  g.userData={h:1.0,ring:r};return g}
-function chainLink(){const g=new THREE.Group(),m=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.03,10,28),metal());m.scale.set(0.75,1.25,1);m.rotation.y=Math.PI/2;g.add(m);g.userData.h=0.24;return g}
-function ginghamTex(color){const t=canvasTex(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.globalAlpha=0.55;g.fillStyle=color;
-  for(let i=0;i<4;i++){g.fillRect(i*16,0,8,64);g.fillRect(0,i*16,64,8)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1.4,5);return t}
-function ribbon(color){const g=new THREE.Group();
-  g.add(new THREE.Mesh(new RoundedBoxGeometry(0.26,0.18,0.12,3,0.04),mat('#fff',{map:ginghamTex(color),roughness:0.75})));
-  [-1,1].forEach(d=>{const len=0.9,pg=new THREE.PlaneGeometry(0.2,len,1,12);pg.translate(0,-len/2,0);
-    const p=pg.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(-p.getY(i)*4)*0.05);pg.computeVertexNormals();
-    const m=new THREE.Mesh(pg,mat('#fff',{map:ginghamTex(color),side:THREE.DoubleSide,roughness:0.75}));m.position.z=-0.04*d;m.rotation.z=d*0.42;g.add(m)});
-  g.userData.h=0.2;return g}
-function brandTag(){const grp=new THREE.Group(),w=0.62,h=0.46,r=0.08,s=new THREE.Shape();
-  s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
-  s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
-  const gm=new THREE.ExtrudeGeometry(s,{depth:0.03,bevelEnabled:true,bevelThickness:0.01,bevelSize:0.01,bevelSegments:2});gm.center();
-  grp.add(new THREE.Mesh(gm,mat('#eef0f4',{transparent:true,opacity:0.9,roughness:0.15})));
-  const tex=canvasTex(320,240,(g,Wd)=>{g.fillStyle='#141414';g.textAlign='center';
-    g.font='700 66px Fredoka, sans-serif';g.fillText('the',Wd/2,98);g.font='italic 700 74px Georgia, serif';g.fillText('gleam',Wd/2,164);
-    g.font='600 22px "DM Sans", sans-serif';g.fillText('BITS BY BEADS',Wd/2,200)});
-  const pl=new THREE.Mesh(new THREE.PlaneGeometry(w*0.92,h*0.92),new THREE.MeshBasicMaterial({map:tex,transparent:true}));pl.position.z=0.027;grp.add(pl);
-  grp.userData.h=h;return grp}
-function cordEnd(){const g=new THREE.Group(),m=mat('#c9a8e6',{roughness:0.7});
-  [-1,1].forEach(d=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,0.32,8),m);c.position.set(d*0.05,-0.02,0);c.rotation.z=d*0.25;g.add(c)});
-  g.userData.h=0.3;return g}
-function disposeTree(o){o.traverse(n=>{if(n.geometry&&!Object.values(letterGeoCache).includes(n.geometry))n.geometry.dispose()})}
-
-/* =====================================================================
-   4. Physics helpers: real gravity from the phone, pendulums
-   ===================================================================== */
-const grav=new THREE.Vector2(0,-1);const phoneAcc=new THREE.Vector2();let gravOn=false,phoneRot=0,motionSeen=false;
-const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function listenMotion(){if(gravOn)return;gravOn=true;
-  addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity,b=e.acceleration;
-    if(a&&a.x!=null){let x=a.x/9.81,y=a.y/9.81;if(!isIOS){x=-x;y=-y}grav.x+=(x-grav.x)*0.2;grav.y+=(y-grav.y)*0.2}
-    if(b&&b.x!=null){let x=b.x,y=b.y;if(!isIOS){x=-x;y=-y}phoneAcc.x+=(x-phoneAcc.x)*0.3;phoneAcc.y+=(y-phoneAcc.y)*0.3}
-    const rr=e.rotationRate;if(rr&&rr.alpha!=null){motionSeen=true;const m=Math.hypot(rr.alpha,rr.beta,rr.gamma);phoneRot+=(m-phoneRot)*0.3}})}
-function askMotion(){try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')
-  DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listenMotion()}).catch(()=>{});else listenMotion()}catch(e){}}
-
-/* a charm hanging from a moving point; G and pivot acceleration in px/s² */
-function makePendant(obj,len){return {obj,len,th:0,w:0,pp:null,pv:new THREE.Vector3(),pa:new THREE.Vector3()}}
-function stepPendant(p,pivot,dt,G,unit,sub){
-  if(!p.pp)p.pp=pivot.clone();
-  const v=pivot.clone().sub(p.pp).divideScalar(dt);p.pp.copy(pivot);
-  const a=v.clone().sub(p.pv).divideScalar(dt);p.pv.lerp(v,0.4);p.pa.lerp(a,0.3);if(p.pa.length()>G*2)p.pa.setLength(G*2);
-  const L=p.len*unit,h=dt/sub;
-  for(let i=0;i<sub;i++){const s=Math.sin(p.th),c=Math.cos(p.th);
-    p.w+=h*(((grav.x*G-p.pa.x)*c+(grav.y*G-p.pa.y)*s)/L-3*p.w);p.th+=h*p.w}
-  p.th=THREE.MathUtils.clamp(p.th,-2.6,2.6);
-  p.obj.position.copy(pivot);p.obj.rotation.set(0,0,p.th);p.obj.scale.setScalar(unit);
-}
-function pendantGroup(c,ringOffset){ // jump ring on top, charm hanging below the pivot
-  const obj=new THREE.Group(),jr=new THREE.Mesh(new THREE.TorusGeometry(0.08,0.018,8,24),metal());
-  jr.position.y=-0.1;jr.rotation.y=Math.PI/2;obj.add(jr);
-  const h=c.userData.h||0.6;c.position.y=-(0.18+h/2)-(ringOffset||0);obj.add(c);
-  return {obj,len:0.18+h/2+(ringOffset||0)};
-}
-
-/* =====================================================================
-   5. RIG A — bracelet on the wrist (turns with the arm, sags, spins)
-   ===================================================================== */
-const wristRig={anchor:new THREE.Group(),model:null,wrist:null,pendants:[],wristAngle:0,
-  ph:{t:0,vel:new THREE.Vector3(),acc:new THREE.Vector3(),prev:null,o:new THREE.Vector3(),ov:new THREE.Vector3(),spin:0,spinV:0}};
-scene.add(wristRig.anchor);
-function buildBracelet(){
-  const r=wristRig,A=r.anchor;
-  if(r.model){A.remove(r.model);disposeTree(r.model)}
-  if(r.wrist){A.remove(r.wrist);disposeTree(r.wrist)}
-  r.pendants.forEach(p=>{scene.remove(p.obj);disposeTree(p.obj)});r.pendants=[];
-  const model=r.model=new THREE.Group();
-  const pal=PALETTES[cfg.palette],R=2.0,gap=0.04,items=[];
-  const silver=()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.SphereGeometry(0.15,24,16),metal()));g.userData.pivot=true;return g};
-  if(CHARMS[cfg.left])items.push(silver());
-  [...cfg.name].forEach((ch,i)=>items.push(letterBead(ch,pal[i%pal.length])));
-  if(CHARMS[cfg.right])items.push(silver());
-  const v=new THREE.Vector3(),widths=items.map(it=>new THREE.Box3().setFromObject(it).getSize(v).x);
-  const total=widths.reduce((a,b)=>a+b,0)+gap*(items.length-1);
-  const place=(it,phi)=>{it.position.set(R*Math.sin(phi),0,R*Math.cos(phi));it.rotation.y=phi;model.add(it)};
-  let a=-total/2/R;items.forEach((it,i)=>{place(it,a+widths[i]/2/R);a+=(widths[i]+gap)/R});
-  const end=2*Math.PI-total/2/R,d=0.34,cnt=Math.max(0,Math.floor((end-a)/((d+gap)/R))),sp=(end-a)/Math.max(1,cnt);
-  for(let k=0;k<cnt;k++){const rr=k%2?0.13:0.17,b=new THREE.Mesh(new THREE.SphereGeometry(rr,24,16),mat(k%2?pal[0]:'#fbf6f2',{roughness:0.15}));
-    const g=new THREE.Group();g.add(b);place(g,a+(k+0.5)*sp)}
-  model.add(new THREE.Mesh(new THREE.TorusGeometry(R,0.022,8,160).rotateX(Math.PI/2),mat('#e9e2f0',{roughness:0.6})));
-  A.add(model);
-  // the wrist: an invisible oval that hides beads behind the arm, plus a soft shadow on the skin
-  const wr=r.wrist=new THREE.Group();A.add(wr);
-  const occ=new THREE.Mesh(new THREE.CylinderGeometry(R,R,R*10,64),new THREE.MeshBasicMaterial({colorWrite:false}));
-  occ.renderOrder=-1;occ.scale.set(0.86,1,0.62);wr.add(occ);
-  const shTex=new THREE.CanvasTexture((()=>{const c=document.createElement('canvas');c.width=4;c.height=128;const g=c.getContext('2d');
-    const gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(0.5,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=gr;g.fillRect(0,0,4,128);return c})());
-  const shadow=new THREE.Mesh(new THREE.CylinderGeometry(R,R,1.1,64,1,true),
-    new THREE.MeshBasicMaterial({color:0x000000,alphaMap:shTex,transparent:true,opacity:0.32,depthWrite:false}));
-  shadow.position.y=-0.08;shadow.scale.set(0.865,1,0.625);wr.add(shadow);
-  // charms hang from the silver beads
-  const ids=[cfg.left,cfg.right].filter(id=>CHARMS[id]);
-  model.children.filter(c=>c.userData.pivot).forEach((pv,i)=>{
-    const c=charm(ids[i]);if(!c)return;const pg=pendantGroup(c);pg.obj.visible=false;scene.add(pg.obj);
-    const p=makePendant(pg.obj,pg.len);p.pivot=pv;r.pendants.push(p)});
-}
-function stepBracelet(dt,pose){
-  const r=wristRig,A=r.anchor,ph=r.ph,unit=pose.unit,G=9.8*pose.ppm*0.45,sub=4,h=dt/sub,tmp=new THREE.Vector3();
-  A.quaternion.slerp(pose.quat,0.6);A.scale.setScalar(unit);
-  tmp.copy(pose.pos).sub(ph.prev||pose.pos).divideScalar(dt);ph.prev=pose.pos.clone();
-  const nv=ph.vel.clone().lerp(tmp,0.35),na=nv.clone().sub(ph.vel).divideScalar(dt);ph.vel.copy(nv);
-  ph.acc.lerp(na,0.3);if(ph.acc.length()>G*2)ph.acc.setLength(G*2);
-  const ax=new THREE.Vector3(0,1,0).applyQuaternion(A.quaternion),side=new THREE.Vector3(1,0,0).applyQuaternion(A.quaternion);
-  const slack=0.006*pose.ppm*cfg.size;
-  for(let i=0;i<sub;i++){
-    tmp.set(grav.x*G-ph.acc.x,grav.y*G-ph.acc.y,0);tmp.addScaledVector(ax,-tmp.dot(ax));
-    ph.ov.addScaledVector(tmp,h).multiplyScalar(1-6*h);
-    ph.o.addScaledVector(ph.ov,h);ph.o.addScaledVector(ax,-ph.o.dot(ax));
-    if(ph.o.length()>slack){ph.o.setLength(slack);const n=ph.o.clone().normalize(),vn=ph.ov.dot(n);if(vn>0)ph.ov.addScaledVector(n,-vn*1.3)}
-    ph.spinV+=h*(-ph.acc.dot(side)/(2*unit)*0.15-40*ph.spin-5*ph.spinV);ph.spin+=h*ph.spinV;
-  }
-  ph.spin=THREE.MathUtils.clamp(ph.spin,-0.5,0.5);
-  A.position.copy(pose.pos).add(ph.o);
-  if(r.model)r.model.rotation.y=ph.spin;
-  if(r.wrist){r.wrist.rotation.y=r.wristAngle;r.wrist.position.copy(ph.o).multiplyScalar(-1/Math.max(unit,1e-3)).applyQuaternion(A.quaternion.clone().invert())}
-  A.updateMatrixWorld(true);
-  r.pendants.forEach(p=>{const pv=p.pivot.getWorldPosition(new THREE.Vector3());pv.z+=0.25*unit;stepPendant(p,pv,dt,G,unit,sub)});
-}
-function resetBracelet(){const ph=wristRig.ph;ph.prev=null;ph.o.set(0,0,0);ph.ov.set(0,0,0);ph.vel.set(0,0,0);ph.acc.set(0,0,0);ph.spin=ph.spinV=0;
-  wristRig.pendants.forEach(p=>{p.pp=null;p.th=0;p.w=0})}
-
-/* =====================================================================
-   6. RIG B — anything that hangs (bag charm, keychain, phone strap…)
-   A rope of beads simulated with Verlet physics: gravity, inertia, swing, twist.
-   It hangs from your finger (hand tracking) or from a spot you tap (a bag).
-   ===================================================================== */
-const hangRig={root:new THREE.Group(),items:[],nodes:[],links:[],cords:[],pendants:[],ring:null,fingerOcc:null,ringR:0.5};
-scene.add(hangRig.root);
-function buildHanging(){
-  const r=hangRig,P=PRODUCTS[cfg.product],pal=PALETTES[cfg.palette];
-  r.items.forEach(it=>{r.root.remove(it.obj);disposeTree(it.obj)});
-  r.cords.forEach(c=>{r.root.remove(c);c.geometry.dispose()});
-  r.pendants.forEach(p=>{r.root.remove(p.obj);disposeTree(p.obj)});
-  if(r.fingerOcc){r.root.remove(r.fingerOcc)}
-  r.items=[];r.cords=[];r.pendants=[];r.nodes=[];r.links=[];r.ring=null;
-  const add=(obj,opts)=>{r.items.push(Object.assign({obj,h:obj.userData.h||0.5,tw:0,twv:0},opts||{}));r.root.add(obj)};
-  for(const part of P.parts){
-    const [kind,arg]=part.split(':');
-    if(kind==='clipring'){const g=clipRing(COLORS[cfg.ring]||cfg.ring);r.ringR=g.userData.ring;add(g,{ring:true})}
-    else if(kind==='splitring'){const g=splitRing();r.ringR=g.userData.ring;add(g,{ring:true})}
-    else if(kind==='link')add(chainLink(),{stiff:true})
-    else if(kind==='ribbon')add(ribbon(COLORS[cfg.ribbon]||cfg.ribbon))
-    else if(kind==='letters')[...cfg.name].forEach((ch,i)=>add(letterBead(ch,pal[i%pal.length]),{cord:true}))
-    else if(kind==='charm'){const c=charm(cfg[arg]);if(c)add(c,{cord:true})}
-    else if(kind==='cordend')add(cordEnd())
-    else if(kind==='tag'){const pg=pendantGroup(brandTag(),0);r.root.add(pg.obj);const p=makePendant(pg.obj,pg.len);p.side=0.55;r.pendants.push(p)}
-  }
-  // nodes: one per item, joined by rods (half-heights plus a small gap)
-  r.nodes=r.items.map(()=>({p:new THREE.Vector3(),o:new THREE.Vector3()}));
-  r.links=r.items.slice(1).map((it,i)=>{const prev=r.items[i];
-    return prev.ring?prev.obj.userData.ring+0.06+it.h/2:prev.h/2+it.h/2+(it.obj.userData.h<0.3?0.0:0.03)});
-  // the cord: thin tubes between consecutive beads
-  const cordMat=mat(cfg.product==='keychain'?'#d9dce2':'#c9a8e6',{roughness:0.6,metalness:cfg.product==='keychain'?0.8:0});
-  for(let i=1;i<r.items.length;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,8),cordMat);c.visible=false;r.cords.push(c);r.root.add(c)}
-  // the finger the ring hangs on (hides the back of the ring)
-  const fo=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,24),new THREE.MeshBasicMaterial({colorWrite:false}));fo.renderOrder=-1;fo.visible=false;
-  r.fingerOcc=fo;r.root.add(fo);
-  r.fresh=true;
-}
-const UP=new THREE.Vector3(0,1,0),FRONT=new THREE.Vector3(0,0,1);
-function orient(obj,up,twist){ // y axis along the rope, facing the camera, then twisted around the rope
-  const z=FRONT.clone().addScaledVector(up,-up.z);if(z.lengthSq()<1e-6)z.set(1,0,0);z.normalize();
-  const x=new THREE.Vector3().crossVectors(up,z).normalize();
-  const m=new THREE.Matrix4().makeBasis(x,up,z);obj.quaternion.setFromRotationMatrix(m);
-  obj.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(UP,twist));
-}
-function stepHanging(dt,anchor,unit,G,ringNormal,finger){
-  const r=hangRig,N=r.nodes,sub=3,h=dt/sub;
-  const g=new THREE.Vector3(grav.x,grav.y,0);if(g.lengthSq()<0.01)g.set(0,-1,0);
-  const gdir=g.clone().normalize();
-  // the ring rests on the finger: its centre sits below the touch point
-  const pin=anchor.clone().addScaledVector(gdir,r.ringR*0.72*unit);
-  if(r.fresh){N.forEach((n,i)=>{let y=0;for(let k=0;k<i;k++)y+=r.links[k];n.p.copy(pin).addScaledVector(gdir,y*unit);n.o.copy(n.p)});r.fresh=false}
-  // in bag mode, shaking the phone swings the charm
-  const pseudo=cfg.place==='bag'?new THREE.Vector3(-phoneAcc.x,-phoneAcc.y,0).multiplyScalar(unit/0.016*0.6):new THREE.Vector3();
-  const acc=g.multiplyScalar(G).add(pseudo);
-  for(let s=0;s<sub;s++){
-    N[0].o.copy(N[0].p);N[0].p.copy(pin);
-    for(let i=1;i<N.length;i++){const n=N[i],vel=n.p.clone().sub(n.o).multiplyScalar(0.992);
-      n.o.copy(n.p);n.p.add(vel).addScaledVector(acc,h*h);n.p.z*=0.9}
-    for(let it=0;it<10;it++){
-      for(let i=1;i<N.length;i++){const a=N[i-1].p,b=N[i].p,d=b.clone().sub(a),len=d.length()||1e-6,target=r.links[i-1]*unit;
-        const diff=(len-target)/len;
-        if(i===1){b.addScaledVector(d,-diff)}else{a.addScaledVector(d,diff*0.5);b.addScaledVector(d,-diff*0.5)}}
-      N[0].p.copy(pin);
-    }
-  }
-  // draw items along the rope
-  r.items.forEach((it,i)=>{
-    const n=N[i],up=i===0?gdir.clone().negate():N[i-1].p.clone().sub(n.p).normalize();
-    // twist: sideways speed turns the bead a little around the cord, a spring brings it back
-    const vx=(n.p.x-n.o.x)/h/Math.max(unit,1e-3);
-    it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3);
-    it.obj.position.copy(n.p);it.obj.scale.setScalar(unit);
-    if(it.ring&&ringNormal){ // the ring hangs on the finger: finger passes through it
-      const nrm=ringNormal.clone().normalize(),y=gdir.clone().negate().addScaledVector(nrm,-gdir.clone().negate().dot(nrm)).normalize(),x=new THREE.Vector3().crossVectors(y,nrm);
-      it.obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,nrm));
-    }else orient(it.obj,up,it.stiff?0:it.tw);
-  });
-  r.cords.forEach((c,i)=>{const a=N[i].p,b=N[i+1].p,show=r.items[i+1].cord&&(r.items[i].cord||!r.items[i].ring);
-    c.visible=!!show;if(!show)return;const d=b.clone().sub(a),len=d.length();
-    c.position.copy(a).add(b).multiplyScalar(0.5);c.quaternion.setFromUnitVectors(UP,d.clone().normalize());c.scale.set(0.026*unit,len,0.026*unit)});
-  // the tag hangs from the side of the ring
-  const ringObj=r.items[0]&&r.items[0].obj;
-  r.pendants.forEach(p=>{const side=new THREE.Vector3(1,0,0).applyQuaternion(ringObj.quaternion).multiplyScalar(r.ringR*unit*0.8);
-    const pv=N[0].p.clone().add(side);pv.z+=0.05*unit;stepPendant(p,pv,dt,G,unit,4)});
-  // finger occluder
-  const fo=r.fingerOcc;fo.visible=!!finger;
-  if(finger){const d=finger.b.clone().sub(finger.a),len=d.length();fo.position.copy(finger.a).add(finger.b).multiplyScalar(0.5);
-    fo.quaternion.setFromUnitVectors(UP,d.normalize());fo.scale.set(finger.r,len*1.25,finger.r)}
-}
-function resetHanging(){hangRig.fresh=true;hangRig.pendants.forEach(p=>{p.pp=null;p.th=0;p.w=0});hangRig.items.forEach(it=>{it.tw=it.twv=0})}
-
-/* =====================================================================
-   7. Hand tracking → poses
-   ===================================================================== */
-class OneEuro{constructor(minCut,beta){this.mc=minCut;this.b=beta;this.x=null;this.dx=0;this.t=0}
-  a(cut,dt){const r=2*Math.PI*cut*dt;return r/(r+1)}
-  f(x,t){if(this.x===null||t-this.t>0.5){this.x=x;this.dx=0;this.t=t;return x}
-    const dt=Math.max(1e-3,t-this.t);this.t=t;const dx=(x-this.x)/dt;this.dx+=this.a(1,dt)*(dx-this.dx);
-    const cut=this.mc+this.b*Math.abs(this.dx);this.x+=this.a(cut,dt)*(x-this.x);return this.x}}
-const F=(m,b)=>new OneEuro(m,b);
-const fl={px:F(1.2,0.004),py:F(1.2,0.004),ppm:F(0.4,0),pw:F(0.3,0),ax:F(0.9,0.25),ay:F(0.9,0.25),az:F(0.9,0.25),
-  dx:F(0.9,0.25),dy:F(0.9,0.25),dz:F(0.9,0.25),wc:F(0.8,0.2),ws:F(0.8,0.2),
-  fx:F(1.5,0.006),fy:F(1.5,0.006),nx:F(1,0.2),ny:F(1,0.2),nz:F(1,0.2)};
-const video=$('video');let stream=null,facing='environment',landmarker=null,lastSeen=0;
-function toScreen(p){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh);
-  let x=p.x*vw*s+(W-vw*s)/2;const y=p.y*vh*s+(H-vh*s)/2;if(facing==='user')x=W-x;return {x,y}}
-let lockedLabel=null,labelVotes=0;
-function steadyLabel(l){if(!lockedLabel){lockedLabel=l;labelVotes=0}
-  else if(l!==lockedLabel){if(++labelVotes>20){lockedLabel=l;labelVotes=0}}else labelVotes=0;return lockedLabel}
-const pose={pos:new THREE.Vector3(),quat:new THREE.Quaternion(),unit:1,ppm:5000,palmW:0.07,finger:null,anchor:new THREE.Vector3(),ringNormal:null};
-function readHand(lm,wl,t,label){
-  const mir=facing==='user'?-1:1;
-  const w=i=>new THREE.Vector3(mir*wl[i].x,-wl[i].y,-wl[i].z);
-  const s=i=>toScreen(lm[i]);
-  const ratio=(i,j)=>{const a=s(i),b=s(j),d2=Math.hypot(a.x-b.x,a.y-b.y);const A=w(i),B=w(j),d3=Math.hypot(A.x-B.x,A.y-B.y);return [d2/Math.max(d3,1e-4),d3]};
-  const r1=ratio(0,9),r2=ratio(5,17),ppm=fl.ppm.f(r1[1]>r2[1]?r1[0]:r2[0],t);pose.ppm=ppm;
-  pose.palmW=fl.pw.f(w(5).distanceTo(w(17)),t);
-  // --- wrist frame: axis toward the fingers, front = back of the hand ---
-  const raw=w(9).sub(w(0)).normalize();
-  const axis=new THREE.Vector3(fl.ax.f(raw.x,t),fl.ay.f(raw.y,t),fl.az.f(raw.z,t)).normalize();
-  const actualRight=steadyLabel(label)==='Left'; // labels assume a mirrored image; ours is not
-  const n0=new THREE.Vector3().crossVectors(w(5).sub(w(0)),w(17).sub(w(0))).normalize();
-  // back of the hand: fingers always bend toward the palm, so when they're bent that tells us which side is which;
-  // with a flat hand we fall back on the left/right label
-  const tips=w(8).add(w(12)).add(w(16)).add(w(20)).multiplyScalar(0.25),knk=w(5).add(w(9)).add(w(13)).add(w(17)).multiplyScalar(0.25);
-  const curl=tips.sub(knk).dot(n0);
-  const d=Math.abs(curl)>0.22*pose.palmW?n0.clone().multiplyScalar(-Math.sign(curl)):n0.clone().multiplyScalar((actualRight?1:-1)*mir);
-  const front=new THREE.Vector3(fl.dx.f(d.x,t),fl.dy.f(d.y,t),fl.dz.f(d.z,t));
-  front.addScaledVector(axis,-front.dot(axis));if(front.lengthSq()<1e-4)front.set(0,0,1).addScaledVector(axis,-axis.z);front.normalize();
-  const xv=new THREE.Vector3().crossVectors(axis,front).normalize();
-  pose.quat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xv,axis,front));
-  const wd=w(17).sub(w(5));wd.addScaledVector(axis,-wd.dot(axis));
-  if(wd.lengthSq()>1e-8){const a2=2*Math.atan2(-wd.dot(front),wd.dot(xv));fl.wc.f(Math.cos(a2),t);fl.ws.f(Math.sin(a2),t);wristRig.wristAngle=Math.atan2(fl.ws.x,fl.wc.x)/2}
-  const p0=s(0);
-  pose.pos.set(fl.px.f(p0.x,t),-fl.py.f(p0.y,t),0).addScaledVector(axis,-0.016*ppm);pose.pos.z=0;
-  // one "charm unit" ≈ 1.6 cm; bracelet ring radius = 2 units, fitted to this hand
-  pose.unit=THREE.MathUtils.clamp(0.47*pose.palmW,0.026,0.042)*cfg.size*ppm/2;
-  // --- finger anchor for hanging things: pinch point, or the middle of the index finger ---
-  const tip=s(8),thumb=s(4),k5=s(5),k17=s(17);
-  const pinch=Math.hypot(tip.x-thumb.x,tip.y-thumb.y)<0.45*Math.hypot(k5.x-k17.x,k5.y-k17.y);
-  const pa=pinch?{x:(tip.x+thumb.x)/2,y:(tip.y+thumb.y)/2}:(()=>{const a=s(6),b=s(7);return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}})();
-  pose.anchor.set(fl.fx.f(pa.x,t),-fl.fy.f(pa.y,t),0);
-  const fd=w(8).sub(w(5)).normalize();
-  pose.ringNormal=pinch?null:new THREE.Vector3(fl.nx.f(fd.x,t),fl.ny.f(fd.y,t),fl.nz.f(fd.z,t)).normalize();
-  const a6=s(6),a8=s(8);
-  pose.finger=pinch?null:{a:new THREE.Vector3(a6.x,-a6.y,0),b:new THREE.Vector3(a8.x,-a8.y,0),r:0.0085*ppm};
-}
-
-/* =====================================================================
-   7b. BAG TRACKER — pins the charm to a spot on a real object.
-   Follows texture points around the tapped spot with optical flow (Lucas–Kanade),
-   fits move + turn + zoom (RANSAC), drops the charm when the spot leaves the view,
-   and finds the spot again by its look when it comes back.
-   ===================================================================== */
-const TR={w:320,h:180,cv:document.createElement('canvas'),ctx:null,pyrA:null,pyrB:null,ready:false,
-  prev:new Float32Array(160),curr:new Float32Array(160),status:new Uint8Array(80),n:0,MAX:80,
-  state:'off',ax:0,ay:0,scale:1,angle:0,R:28,tmpl:null,tmplT:0,lostAt:0,frame:0,corners:[],xf:null,good:0};
-TR.ctx=TR.cv.getContext('2d',{willReadFrequently:true});window.__TR=TR;
-function trAlloc(){const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return false;
-  TR.h=Math.round(TR.w*vh/vw);TR.cv.width=TR.w;TR.cv.height=TR.h;
-  const T=jsfeat.U8_t|jsfeat.C1_t;TR.pyrA=new jsfeat.pyramid_t(3);TR.pyrB=new jsfeat.pyramid_t(3);
-  TR.pyrA.allocate(TR.w,TR.h,T);TR.pyrB.allocate(TR.w,TR.h,T);
-  TR.corners=[];for(let i=0;i<TR.w*TR.h;i++)TR.corners.push(new jsfeat.keypoint_t(0,0,0,0));
-  TR.small=new Float32Array((TR.w>>1)*(TR.h>>1));jsfeat.fast_corners.set_threshold(14);TR.ready=true;return true}
-function trGrab(){ // new frame → grey pyramid (current in pyrB)
-  const t=TR.pyrA;TR.pyrA=TR.pyrB;TR.pyrB=t;
-  TR.ctx.drawImage(video,0,0,TR.w,TR.h);const d=TR.ctx.getImageData(0,0,TR.w,TR.h).data;
-  jsfeat.imgproc.grayscale(d,TR.w,TR.h,TR.pyrB.data[0]);TR.pyrB.build(TR.pyrB.data[0],true)}
-// track-canvas px ⇄ screen px
-function trToScreen(x,y){return toScreen({x:x/TR.w,y:y/TR.h})}
-function screenToTr(sx,sy){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh);if(facing==='user')sx=W-sx;
-  return {x:(sx-(W-vw*s)/2)/(vw*s)*TR.w,y:(sy-(H-vh*s)/2)/(vh*s)*TR.h}}
-function trAddCorners(cx,cy,r){
-  const img=TR.pyrB.data[0],cnt=jsfeat.fast_corners.detect(img,TR.corners,5),cand=[];
-  for(let i=0;i<cnt;i++){const k=TR.corners[i],dx=k.x-cx,dy=k.y-cy;if(dx*dx+dy*dy<r*r)cand.push(k)}
-  cand.sort((a,b)=>b.score-a.score);
-  const near=(x,y)=>{for(let i=0;i<TR.n;i++){const dx=TR.curr[2*i]-x,dy=TR.curr[2*i+1]-y;if(dx*dx+dy*dy<25)return true}return false};
-  for(const k of cand){if(TR.n>=TR.MAX)break;if(near(k.x,k.y))continue;TR.curr[2*TR.n]=k.x;TR.curr[2*TR.n+1]=k.y;TR.n++}
-  if(TR.n<12){ // plain surfaces: fall back to a grid of points
-    for(let gy=-r*0.6;gy<=r*0.6;gy+=7)for(let gx=-r*0.6;gx<=r*0.6;gx+=7){if(TR.n>=TR.MAX)break;
-      const x=cx+gx,y=cy+gy;if(x<4||y<4||x>TR.w-5||y>TR.h-5||near(x,y))continue;TR.curr[2*TR.n]=x;TR.curr[2*TR.n+1]=y;TR.n++}}
-}
-function trSaveTemplate(){ // 21×21 patch at half size, for finding the spot again
-  const img=TR.pyrB.data[1],w=img.cols,h=img.rows,cx=Math.round(TR.ax/2),cy=Math.round(TR.ay/2),S=10;
-  if(cx<S||cy<S||cx>=w-S||cy>=h-S)return;
-  const t=new Float32Array((2*S+1)**2);let m=0,i=0;for(let y=-S;y<=S;y++)for(let x=-S;x<=S;x++){t[i]=img.data[(cy+y)*w+cx+x];m+=t[i++]}
-  m/=t.length;let v=0;for(i=0;i<t.length;i++){t[i]-=m;v+=t[i]*t[i]}if(v<t.length*25)return; // too plain to recognise
-  const k=1/Math.sqrt(v);for(i=0;i<t.length;i++)t[i]*=k;TR.tmpl=t;TR.tmplS=S}
-function trStart(sx,sy){
-  if(!TR.ready&&!trAlloc())return false;
-  trGrab();const p=screenToTr(sx,sy);
-  TR.ax=p.x;TR.ay=p.y;TR.scale=1;TR.angle=0;TR.n=0;TR.R=Math.max(20,TR.w*0.09);
-  trAddCorners(TR.ax,TR.ay,TR.R);TR.state=TR.n>=6?'tracking':'off';TR.tmpl=null;trSaveTemplate();TR.xf=null;return TR.state==='tracking'}
-function trSimilarity(P,Q,idx){ // least-squares move+turn+zoom for point pairs idx
-  let pcx=0,pcy=0,qcx=0,qcy=0;for(const i of idx){pcx+=P[2*i];pcy+=P[2*i+1];qcx+=Q[2*i];qcy+=Q[2*i+1]}
-  const n=idx.length;pcx/=n;pcy/=n;qcx/=n;qcy/=n;let a=0,b=0,d=0;
-  for(const i of idx){const px=P[2*i]-pcx,py=P[2*i+1]-pcy,qx=Q[2*i]-qcx,qy=Q[2*i+1]-qcy;a+=px*qx+py*qy;b+=px*qy-py*qx;d+=px*px+py*py}
-  return d>1e-6?{a:a/d,b:b/d,pcx,pcy,qcx,qcy}:null}
-const trApply=(m,x,y)=>({x:m.a*(x-m.pcx)-m.b*(y-m.pcy)+m.qcx,y:m.b*(x-m.pcx)+m.a*(y-m.pcy)+m.qcy});
-function trStep(){
-  trGrab();TR.frame++;TR.xf=null;
-  if(TR.state==='tracking'){
-    for(let i=0;i<2*TR.n;i++)TR.prev[i]=TR.curr[i];
-    jsfeat.optical_flow_lk.track(TR.pyrA,TR.pyrB,TR.prev,TR.curr,TR.n,15,20,TR.status,0.01,0.0008);
-    const ok=[];for(let i=0;i<TR.n;i++){const x=TR.curr[2*i],y=TR.curr[2*i+1];if(TR.status[i]&&x>2&&y>2&&x<TR.w-3&&y<TR.h-3)ok.push(i)}
-    let best=null,bestIn=[];
-    if(ok.length>=4)for(let it=0;it<50;it++){
-      const i=ok[(Math.random()*ok.length)|0],j=ok[(Math.random()*ok.length)|0];if(i===j)continue;
-      const m=trSimilarity(TR.prev,TR.curr,[i,j]);if(!m)continue;const sc=Math.hypot(m.a,m.b);if(sc<0.8||sc>1.25)continue;
-      const inl=ok.filter(k=>{const q=trApply(m,TR.prev[2*k],TR.prev[2*k+1]);return Math.hypot(q.x-TR.curr[2*k],q.y-TR.curr[2*k+1])<1.6});
-      if(inl.length>bestIn.length){bestIn=inl;best=m}}
-    if(best&&bestIn.length>=6){
-      const m=trSimilarity(TR.prev,TR.curr,bestIn),sc=Math.hypot(m.a,m.b);
-      const q=trApply(m,TR.ax,TR.ay);TR.ax=q.x;TR.ay=q.y;TR.scale=THREE.MathUtils.clamp(TR.scale*sc,0.25,4);TR.angle+=Math.atan2(m.b,m.a);
-      TR.xf=m; // this frame's motion, for carrying the charm with the bag
-      let n=0;for(const k of bestIn){TR.curr[2*n]=TR.curr[2*k];TR.curr[2*n+1]=TR.curr[2*k+1];n++}TR.n=n;TR.good=n;
-      if(TR.ax<0||TR.ay<0||TR.ax>TR.w||TR.ay>TR.h){TR.state='lost';TR.lostAt=TR.frame}
-      else{ if(TR.n<40)trAddCorners(TR.ax,TR.ay,TR.R*TR.scale);
-        if(TR.n>=20&&TR.frame-TR.tmplT>15){trSaveTemplate();TR.tmplT=TR.frame}}
-    }else{TR.state='lost';TR.lostAt=TR.frame}
-  }else if(TR.state==='lost'&&TR.tmpl&&TR.frame%3===0)trFind();
-}
-function trFind(){ // look for the saved patch across the frame (normalised cross-correlation)
-  const img=TR.pyrB.data[1],w=img.cols,h=img.rows,S=TR.tmplS,t=TR.tmpl,N=(2*S+1)**2,D=img.data;
-  // integral images for fast window mean / variance
-  const I=new Float64Array((w+1)*(h+1)),I2=new Float64Array((w+1)*(h+1));
-  for(let y=0;y<h;y++){let r=0,r2=0;for(let x=0;x<w;x++){const v=D[y*w+x];r+=v;r2+=v*v;I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+r;I2[(y+1)*(w+1)+x+1]=I2[y*(w+1)+x+1]+r2}}
-  let bv=-1,bx=0,by=0;
-  for(let cy=S;cy<h-S;cy+=1)for(let cx=S;cx<w-S;cx+=1){
-    const x0=cx-S,y0=cy-S,x1=cx+S+1,y1=cy+S+1;
-    const sum=I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0];
-    const sum2=I2[y1*(w+1)+x1]-I2[y0*(w+1)+x1]-I2[y1*(w+1)+x0]+I2[y0*(w+1)+x0];
-    const v=sum2-sum*sum/N;if(v<N*25)continue;
-    let c=0,i=0;for(let y=y0;y<y1;y++){const row=y*w;for(let x=x0;x<x1;x++)c+=t[i++]*D[row+x]}
-    c/=Math.sqrt(v);if(c>bv){bv=c;bx=cx;by=cy}}
-  if(bv>0.8){TR.ax=bx*2;TR.ay=by*2;TR.n=0;trAddCorners(TR.ax,TR.ay,TR.R*TR.scale);if(TR.n>=6){TR.state='tracking';TR.found=true}}
-}
-
-/* =====================================================================
-   8. Camera, model loading, UI
-   ===================================================================== */
-const status=$('status');function say(t){status.textContent=t;status.hidden=!t}
-const timeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
-async function startCamera(){
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  step('Asking for the camera…');
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser cannot use the camera here. Open the link in Safari or Chrome (https).');
-  try{stream=await timeout(navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:false}),7000,'camera timeout')}
-  catch(e){if(e&&e.name==='NotAllowedError')throw e;step('Retrying camera…');
-    stream=await timeout(navigator.mediaDevices.getUserMedia({video:true,audio:false}),10000,
-      'The camera did not respond. In Safari tap aA → Website Settings → Camera → Allow, close other tabs using the camera, then reload.')}
-  step('Camera on');video.srcObject=stream;video.classList.toggle('mirror',facing==='user');video.play().catch(()=>{});
-}
-async function loadModel(){
-  step('Downloading hand tracking…');
-  const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
-    runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:0.5,minTrackingConfidence:0.5});
-  step('Preparing hand tracking…');
-  try{landmarker=await HandLandmarker.createFromOptions(files,opts('GPU'))}
-  catch(e){step('Switching to CPU tracking…');landmarker=await HandLandmarker.createFromOptions(files,opts('CPU'))}
-  step('Hand tracking ready');
-}
-let modelReady=null;function preload(){if(!modelReady)modelReady=loadModel().catch(e=>{modelReady=null;throw e});return modelReady}
-preload().catch(()=>{});
-
-// optional catalog.json beside the page adds charms and products without touching this file
-fetch('catalog.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
-  Object.assign(CHARMS,j.charms||{});Object.assign(PRODUCTS,j.products||{});Object.assign(COLORS,j.colors||{});fillProducts();fillCharms();if(built)rebuild()}).catch(()=>{});
-
-function fillCharms(){const sel=$('charmSel');sel.innerHTML='';
-  const none=document.createElement('option');none.value='none';none.textContent='No charm';sel.appendChild(none);
-  Object.entries(CHARMS).forEach(([id,c])=>{const o=document.createElement('option');o.value=id;o.textContent=c.label;sel.appendChild(o)});
-  sel.value=mode()==='wrist'?cfg.right:cfg.bottom;if(!sel.value)sel.value='none'}
-$('charmSel').onchange=e=>{if(mode()==='wrist')cfg.right=e.target.value;else cfg.bottom=e.target.value;if(built)rebuild()};
-function fillProducts(){const sel=$('product');sel.innerHTML='';
-  Object.entries(PRODUCTS).forEach(([id,p])=>{const o=document.createElement('option');o.value=id;o.textContent=p.label;sel.appendChild(o)});
-  if(!PRODUCTS[cfg.product])cfg.product='bracelet';sel.value=cfg.product}
-fillProducts();fillCharms();
-$('name').value=cfg.name;$('palette').value=cfg.palette;
-let built=false,looping=false,bagPinned=false;
-function mode(){return PRODUCTS[cfg.product].mode}
-function rebuild(){
-  const m=mode();$('placeSeg').hidden=m!=='hang';
-  wristRig.anchor.visible=false;hangRig.root.visible=false;wristRig.pendants.forEach(p=>p.obj.visible=false);
-  if(m==='wrist')buildBracelet();else buildHanging();
-  built=true;resetBracelet();resetHanging();hint();
-}
-function hint(){if($('start').hidden===false)return;
-  if(mode()==='hang'&&cfg.place==='bag')say(!bagPinned?'Point at your bag and tap where the charm should hang':
-     TR.state==='lost'?'Bag out of view. Point the camera back at it, or tap to pin again':
-     TR.state==='off'?'That spot is too plain to follow. Tap a spot with some pattern or edges':'');
-  else if(!hasHand)say(mode()==='wrist'?'Show your wrist and hand to the camera':'Hold up your hand: it hangs on your index finger, or pinch to hold it');
-  else say('')}
-$('product').onchange=e=>{cfg.product=e.target.value;fillCharms();rebuild()};
-$('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,10);e.target.value=v;cfg.name=v||'NAME';if(built)rebuild()});
-$('palette').addEventListener('change',e=>{cfg.palette=e.target.value;if(built)rebuild()});
-[['sizeS',0.88],['sizeM',1],['sizeL',1.14]].forEach(([id,f])=>$(id).onclick=()=>{cfg.size=f;
-  ['sizeS','sizeM','sizeL'].forEach(k=>$(k).setAttribute('aria-pressed',k===id?'true':'false'))});
-const setPlace=p=>{cfg.place=p;bagPinned=false;TR.state='off';$('modeHand').setAttribute('aria-pressed',p==='hand');$('modeBag').setAttribute('aria-pressed',p==='bag');resetHanging();hint()};
-$('modeHand').onclick=()=>setPlace('hand');$('modeBag').onclick=()=>setPlace('bag');
-$('gl').style.pointerEvents='auto';
-$('gl').addEventListener('pointerdown',e=>{if(mode()==='hang'&&cfg.place==='bag'&&video.readyState>=2){
-  bagPinned=true;trStart(e.clientX,e.clientY);bagUnit=Math.min(W,H)/11*cfg.size;resetHanging();hint()}});
-let bagUnit=40,lastTrState='off';
-$('flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await startCamera()}catch(e){say('Could not switch camera')}};
-$('go').onclick=async()=>{
-  askMotion();
-  $('go').disabled=true;$('go').textContent='Starting…';
-  try{
-    await startCamera();
-    $('start').hidden=true;
-    rebuild();
-    if(!looping){looping=true;requestAnimationFrame(loop)}
-    if(!landmarker){say('Loading hand tracking…');await timeout(preload(),45000,'Hand tracking is taking too long to load. Check your internet and reload.')}
-    hint();
-  }catch(e){
-    $('go').disabled=false;$('go').textContent='Start camera';step('Stopped: '+(e&&(e.name+' '+e.message)));
-    say(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera in your browser settings and try again.':(e&&e.message||String(e)));
-    $('start').hidden=false;
-  }
-};
-
-/* =====================================================================
-   9. Light matching and the main loop
-   ===================================================================== */
-const lc=document.createElement('canvas');lc.width=lc.height=16;const lctx=lc.getContext('2d',{willReadFrequently:true});
-let lastExp=0,expo=1;
-function matchLight(){try{lctx.drawImage(video,0,0,16,16);const d=lctx.getImageData(0,0,16,16).data;let sum=0;
-  for(let i=0;i<d.length;i+=4)sum+=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];
-  const lum=sum/(d.length/4)/255;expo+=(THREE.MathUtils.clamp(0.35+lum*1.1,0.45,1.15)-expo)*0.5;renderer.toneMappingExposure=expo}catch(e){}}
-let lastVideoTime=-1,hasHand=false,lastT=0;
-function loop(){
-  requestAnimationFrame(loop);
-  const now=performance.now(),t=now/1000;let dt=lastT?t-lastT:1/60;lastT=t;dt=Math.min(Math.max(dt,1/240),1/20);
-  const needHand=mode()==='wrist'||cfg.place==='hand';
-  if(landmarker&&needHand&&video.readyState>=2&&video.currentTime!==lastVideoTime){
-    lastVideoTime=video.currentTime;
-    const res=landmarker.detectForVideo(video,now);
-    if(res.landmarks&&res.landmarks.length){const hd=(res.handedness||res.handednesses||[])[0];
-      readHand(res.landmarks[0],res.worldLandmarks[0],t,hd&&hd[0]?hd[0].categoryName:'Right');lastSeen=now;
-      if(!hasHand){hasHand=true;lockedLabel=null;resetBracelet();resetHanging();
-        wristRig.anchor.position.copy(pose.pos);wristRig.anchor.quaternion.copy(pose.quat);hint()}}
-  }
-  if(hasHand&&now-lastSeen>300){hasHand=false;hint()}
-  const m=mode();
-  if(m==='wrist'){
-    hangRig.root.visible=false;
-    const show=hasHand&&built;wristRig.anchor.visible=show;wristRig.pendants.forEach(p=>p.obj.visible=show);
-    if(show)stepBracelet(dt,pose);
+function hangLength(){let L=hang.ringR*0.72;hang.links.forEach(l=>L+=l);const last=hang.items[hang.items.length-1];return L+(last?last.h/2:0)+1.2}
+function build(){
+  const P=PRODUCTS[d.product];
+  hang.root.visible=false;brace.group.visible=false;hook.visible=false;
+  brace.pendants.forEach(p=>{scene.remove(p.obj);disposeTree(p.obj)});brace.pendants=[];
+  if(brace.model){brace.group.remove(brace.model);disposeTree(brace.model);brace.model=null}
+  if(P.mode==='wrist'){
+    const bb=braceletBeads(d);brace.model=bb.model;brace.group.add(bb.model);brace.group.visible=true;
+    brace.group.rotation.set(0.42,0,0);brace.group.scale.setScalar(0.95);
+    bb.pendants.forEach(p=>{scene.add(p.obj);brace.pendants.push(p)});
+    $('hint').textContent='Drag to turn it';
   }else{
-    wristRig.anchor.visible=false;wristRig.pendants.forEach(p=>p.obj.visible=false);
-    if(cfg.place==='bag'){
-      if(bagPinned&&TR.ready&&video.readyState>=2&&video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;trStep();
-        if(TR.found){TR.found=false;resetHanging()}}
-      if(TR.state!==lastTrState){lastTrState=TR.state;hint()}
-      const on=bagPinned&&TR.state==='tracking'&&built;hangRig.root.visible=on;
-      if(on){
-        const sp=trToScreen(TR.ax,TR.ay),anchor=new THREE.Vector3(sp.x,-sp.y,0),unit=bagUnit*TR.scale;
-        // carry the whole charm with the bag's image motion; how much depends on whether the phone itself moved
-        // (phone moving = the view moves, not the bag, so the charm should not swing from it)
-        if(TR.xf&&hangRig.prevAnchor){const k=motionSeen?THREE.MathUtils.clamp(phoneRot/35+phoneAcc.length()/1.2,0,1):0.65;
-          const m=TR.xf;
-          const toTr=v=>screenToTr(v.x,-v.y),toSc=q=>{const s2=trToScreen(q.x,q.y);return new THREE.Vector3(s2.x,-s2.y,0)};
-          const carry=v=>{const q=trApply(m,toTr(v).x,toTr(v).y),n=toSc(q);v.x+=(n.x-v.x)*k;v.y+=(n.y-v.y)*k};
-          hangRig.nodes.forEach(nd=>{carry(nd.p);carry(nd.o)});
-          hangRig.pendants.forEach(pd=>{if(pd.pp)carry(pd.pp)})}
-        hangRig.prevAnchor=anchor;
-        const nrm=new THREE.Vector3(0.35,0,1).applyAxisAngle(new THREE.Vector3(0,0,1),-TR.angle);
-        stepHanging(dt,anchor,unit,9.8*unit/0.016*0.45,nrm,null)
-      }else hangRig.prevAnchor=null;
-    }else{
-      hangRig.root.visible=hasHand&&built;
-      if(hasHand){const unit=pose.unit;stepHanging(dt,pose.anchor,unit,9.8*pose.ppm*0.45,pose.ringNormal,pose.finger)}
-    }
+    hang.build(d);hang.root.visible=true;hook.visible=true;
+    // fit the whole piece in view
+    const L=hangLength();unit=THREE.MathUtils.clamp(visH()*0.86/L,0.16,0.62);G=9.8*unit/0.016*0.45;
+    rest.set(0,visH()/2-0.35-0.0,0);anchor.copy(rest);anchorV.set(0,0,0);hang.reset();
+    $('hint').textContent='Drag it to swing';
   }
-  if(now-lastExp>400&&video.readyState>=2){lastExp=now;matchLight()}
+}
+
+/* drag: hanging pieces swing from the hook; bracelets spin */
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
+let lastX=0,grabOff=new THREE.Vector3();
+function pointerWorld(e){const r=renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
+  plane.normal.set(0,0,1).applyAxisAngle(new THREE.Vector3(0,1,0),view);plane.constant=0;ray.ray.intersectPlane(plane,hit);return hit.clone()}
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);
+  grabOff.copy(anchor).sub(pointerWorld(e))});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;
+  if(PRODUCTS[d.product].mode==='wrist'){brace.spinV=(e.clientX-lastX)*0.6;brace.spin+=(e.clientX-lastX)*0.012;lastX=e.clientX;return}
+  const p=pointerWorld(e).add(grabOff);const lim=visH()*0.45*camera.aspect;
+  anchor.x=THREE.MathUtils.clamp(p.x,-lim,lim);anchor.y=THREE.MathUtils.clamp(p.y,rest.y-visH()*0.5,rest.y+0.2)});
+['pointerup','pointercancel'].forEach(t=>renderer.domElement.addEventListener(t,()=>dragging=false));
+let shakeT=-1;
+$('shake').onclick=()=>{shakeT=0;if(PRODUCTS[d.product].mode==='wrist')brace.spinV+=8};
+$('turn').onclick=()=>{const b=$('turn').getAttribute('aria-pressed')!=='true';$('turn').setAttribute('aria-pressed',b);
+  $('turn').textContent=b?'See the front':'See the back';viewT=b?Math.PI:0};
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastT=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const t=now/1000;let dt=lastT?t-lastT:1/60;lastT=t;dt=Math.min(Math.max(dt,1/240),1/30);
+  view+=(viewT-view)*Math.min(1,dt*5);
+  camera.position.set(Math.sin(view)*CAM_D,0,Math.cos(view)*CAM_D);camera.lookAt(0,0,0);
+  const P=PRODUCTS[d.product];
+  if(P.mode==='wrist'){
+    if(!dragging){brace.spinV*=Math.pow(0.4,dt);brace.spin+=(brace.spinV*0.02+(reduce?0:0.25))*dt}
+    brace.group.rotation.y=brace.spin;brace.group.updateMatrixWorld(true);
+    const s=brace.group.scale.x,Gb=9.8*s/0.016*0.45;
+    brace.pendants.forEach(p=>{const pv=p.pivot.getWorldPosition(new THREE.Vector3());
+      // dangles face the viewer: offset slightly toward the camera so they sit in front of their bead
+      pv.add(new THREE.Vector3(Math.sin(view),0,Math.cos(view)).multiplyScalar(0.18*s));
+      stepPendant(p,pv,dt,Gb,s,4);p.obj.rotation.y=view});
+  }else{
+    if(!dragging){ // spring back to the hook position
+      if(shakeT>=0){shakeT+=dt;anchor.x=rest.x+Math.sin(shakeT*22)*0.45*Math.max(0,1-shakeT/0.7);anchor.y=rest.y;if(shakeT>0.7)shakeT=-1}
+      else{const k=40,c=11;anchorV.addScaledVector(rest.clone().sub(anchor),k*dt).multiplyScalar(Math.max(0,1-c*dt));anchor.addScaledVector(anchorV,dt)}
+    }
+    hook.position.copy(anchor);
+    hang.step(dt,anchor,unit,G,new THREE.Vector3(0.35,0,1),null,null);
+  }
   renderer.render(scene,camera);
 }
+requestAnimationFrame(loop);
+
+/* ---------------- charm thumbnails, rendered from the same 3D parts ---------------- */
+const thumbs={};
+const tr=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+tr.setSize(128,128,false);tr.outputColorSpace=THREE.SRGBColorSpace;tr.toneMapping=THREE.ACESFilmicToneMapping;
+const ts=new THREE.Scene();ts.environment=new THREE.PMREMGenerator(tr).fromScene(new RoomEnvironment(),0.04).texture;
+const tl=new THREE.DirectionalLight(0xffffff,1.6);tl.position.set(2,3,5);ts.add(tl);ts.add(new THREE.AmbientLight(0xffffff,0.4));
+const tc=new THREE.PerspectiveCamera(28,1,0.1,50);tc.position.set(0,0.6,4.2);tc.lookAt(0,0,0);
+let thumbQ=Promise.resolve();
+function thumb(id){
+  if(!CHARMS[id])return Promise.resolve(''); // not in the catalog yet: try again later
+  if(thumbs[id])return thumbs[id];
+  return thumbs[id]=new Promise(res=>{thumbQ=thumbQ.then(async()=>{
+    const c=charm(id);if(!c){res('');return}await c.userData.ready;
+    const box=new THREE.Box3().setFromObject(c),sz=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+    const g=new THREE.Group();c.position.sub(ctr);g.add(c);g.scale.setScalar(1.25/Math.max(sz.x,sz.y,sz.z,0.01));g.rotation.set(0.15,-0.35,0);
+    ts.add(g);tr.render(ts,tc);const url=tr.domElement.toDataURL('image/png');ts.remove(g);disposeTree(g);res(url)})})
+}
+
+/* ---------------- form ---------------- */
+function buttonGroup(container,items,isOn,onPick,make){
+  container.innerHTML='';
+  items.forEach((it,i)=>{const b=make(it,i);b.type='button';b.setAttribute('aria-pressed',isOn(it)?'true':'false');
+    b.onclick=()=>{onPick(it);container.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));changed()};
+    container.appendChild(b)})}
+function renderProducts(){
+  buttonGroup($('products'),Object.entries(PRODUCTS),([id])=>id===d.product,([id])=>{d.product=id;slot=null;renderAll(true)},([id,p])=>{
+    const b=document.createElement('button');b.className='card';b.id='prod-'+id;
+    const nm=document.createElement('b');nm.textContent=p.label;const pr=document.createElement('span');pr.textContent='from '+money(p.price||0);
+    b.append(nm,pr);return b})}
+function renderPalettes(){
+  buttonGroup($('palettes'),Object.entries(PALETTES),([id])=>id===d.palette,([id])=>{d.palette=id},([id,p])=>{
+    const b=document.createElement('button');b.className='pal';b.id='pal-'+id;const i=document.createElement('i');
+    const cs=p.colors;i.style.background='linear-gradient(90deg,'+cs.map((c,k)=>`${c} ${k/cs.length*100}% ${(k+1)/cs.length*100}%`).join(',')+')';
+    const s=document.createElement('span');s.textContent=p.label||id;b.append(i,s);return b})}
+function swatches(container,key){
+  const names=['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].filter(n=>COLORS[n]).concat(Object.keys(COLORS).filter(n=>!['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].includes(n)));
+  buttonGroup(container,names,n=>n===d[key],n=>{d[key]=n},n=>{const b=document.createElement('button');b.className='sw';b.id=key+'-'+n;
+    b.style.background=COLORS[n];b.title=n;b.setAttribute('aria-label',n);return b})}
+function slotsOf(){return PRODUCTS[d.product].slots||{}}
+function renderSlots(){
+  const S=slotsOf(),keys=Object.keys(S);if(!slot||!S[slot])slot=keys[keys.length-1];
+  buttonGroup($('slots'),keys,k=>k===slot,k=>{slot=k;renderChosen();renderCharmGrid()},k=>{const b=document.createElement('button');b.id='slot-'+k;b.textContent=S[k].label;return b});
+  renderChosen();renderCharmGrid()}
+function renderChosen(){
+  const box=$('chosen');box.innerHTML='';const arr=d[slot]||(d[slot]=[]),max=slotsOf()[slot].max;
+  $('slotInfo').textContent=`${arr.length} / ${max}`;
+  if(!arr.length){const p=document.createElement('p');p.className='sub';p.textContent='Tap a charm below to add it here.';box.appendChild(p);return}
+  arr.forEach((id,i)=>{const t=document.createElement('span');t.className='tag';const im=document.createElement('img');im.alt='';thumb(id).then(u=>{if(u)im.src=u});
+    const nm=document.createElement('span');nm.textContent=(CHARMS[id]||{}).label||id;
+    const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove '+nm.textContent);
+    x.onclick=()=>{arr.splice(i,1);renderChosen();renderCharmGrid();changed()};t.append(im,nm,x);box.appendChild(t)})}
+function renderCharmGrid(){
+  const g=$('charms');g.innerHTML='';const arr=d[slot]||[],full=arr.length>=slotsOf()[slot].max;
+  Object.entries(CHARMS).forEach(([id,c])=>{const b=document.createElement('button');b.type='button';b.className='ch';b.id='ch-'+id;
+    const im=document.createElement('img');im.alt='';thumb(id).then(u=>{if(u)im.src=u});
+    const nm=document.createElement('b');nm.textContent=c.label;const pr=document.createElement('span');pr.textContent='+'+money(c.price!=null?c.price:PRICING.charm);
+    b.append(im,nm,pr);
+    if(full&&slotsOf()[slot].max>1)b.disabled=true;
+    b.onclick=()=>{const a=d[slot]||(d[slot]=[]);const max=slotsOf()[slot].max;
+      if(max===1){a.splice(0,a.length,id)}else if(a.length<max)a.push(id);renderChosen();renderCharmGrid();changed()};
+    g.appendChild(b)})}
+function renderVisibility(){
+  const P=PRODUCTS[d.product];$('ringStep').hidden=!P.ring;$('ribbonStep').hidden=!P.ribbon;
+  let n=1;document.querySelectorAll('.panel .step').forEach(s=>{const e=s.querySelector('.n');if(e&&!s.hidden)e.textContent=n++})}
+function renderAll(rebuild){renderProducts();renderPalettes();swatches($('rings'),'ring');swatches($('ribbons'),'ribbon');renderSlots();renderVisibility();if(rebuild)changed()}
+
+$('name').value=d.name;
+$('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,10);if(e.target.value!==v)e.target.value=v;d.name=v||'NAME';changed()});
+
+/* ---------------- summary, links, ordering ---------------- */
+function designLink(){return location.origin+location.pathname+designQuery(d)}
+function orderText(){
+  const P=PRODUCTS[d.product],pr=priceOf(d),lines=[`Hi ${SHOP.name}! I'd like to order:`,`• ${P.label}, name: ${d.name}`,`• Letter colours: ${(PALETTES[d.palette]||{}).label||d.palette}`];
+  for(const [k,s] of Object.entries(P.slots||{})){const a=(d[k]||[]).map(id=>(CHARMS[id]||{}).label||id);lines.push(`• ${s.label}: ${a.length?a.join(', '):'none'}`)}
+  if(P.ring)lines.push(`• Clip ring: ${d.ring}`);if(P.ribbon)lines.push(`• Ribbon: ${d.ribbon}`);
+  lines.push(`Total shown: ${money(pr.total)}`,`Design: ${designLink()}`);return lines.join('\n')}
+async function copy(text){try{await navigator.clipboard.writeText(text);return true}catch(e){
+  const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}}
+$('copyLink').onclick=async()=>toast(await copy(designLink())?'Design link copied':'Could not copy. Copy the address bar instead.');
+$('copyOrder').onclick=async()=>{const ok=await copy(orderText());toast(ok?'Order copied. Paste it in our Instagram DM.':'Could not copy the order');
+  window.open('https://ig.me/m/'+SHOP.instagram,'_blank','noopener')};
+let rebuildT=0;
+function changed(){
+  const pr=priceOf(d);
+  $('sheet').innerHTML='';pr.rows.forEach(([l,v])=>{const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=l;const b=document.createElement('td');b.textContent=money(v);tr.append(a,b);$('sheet').appendChild(tr)});
+  $('total').textContent=money(pr.total);$('count').textContent=`${d.name.length}/10 letters`;
+  $('tryon').href='tryon.html'+designQuery(d);
+  if(SHOP.whatsapp){const wa=$('wa');wa.hidden=false;wa.href='https://wa.me/'+SHOP.whatsapp.replace(/\D/g,'')+'?text='+encodeURIComponent(orderText())}
+  try{history.replaceState(null,'',designQuery(d))}catch(e){}
+  cancelAnimationFrame(rebuildT);rebuildT=requestAnimationFrame(build);
+}
+
+renderAll(false);changed();
+loadCatalog().then(ok=>{if(!ok)return;$('igLink').href='https://www.instagram.com/'+SHOP.instagram+'/';$('igLink').textContent='@'+SHOP.instagram;
+  $('orderNote').textContent=`The button copies your order and opens our Instagram. Paste it in a DM to @${SHOP.instagram} and we'll confirm the price and delivery.`;
+  if(!PRODUCTS[d.product])d.product='bracelet';if(!PALETTES[d.palette])d.palette='rainbow';renderAll(true)});
 </script>
 </body>
 </html>

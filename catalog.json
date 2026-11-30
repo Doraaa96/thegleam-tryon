@@ -1,7 +1,10 @@
 {
+  "shop": { "name": "The Gleam", "instagram": "thegleam_bitsbybeads", "whatsapp": "" },
+  "pricing": { "currency": "RM", "letter": 1.2, "charm": 3 },
   "charms": {
-    "mouse": { "label": "Mini mouse", "glb": "charms/mouse.glb", "h": 1.15 }
+    "mouse": { "label": "Mini mouse", "glb": "charms/mouse.glb", "h": 1.15, "w": 0.58, "price": 4 }
   },
   "products": {},
+  "palettes": {},
   "colors": {}
 }

@@ -1,37 +1,49 @@
-# The Gleam · Try On
+# The Gleam · Design & Try On
 
-Live AR try-on for The Gleam (Bits by Beads): name bracelets, bag charms and keychains with real physics.
+Customer platform for The Gleam (Bits by Beads): customers design a name bracelet, bag charm or keychain, see it in 3D with real physics, try it on with the camera, and send the order.
 
-Open: https://doraaa96.github.io/thegleam-tryon/
+- Design page: https://doraaa96.github.io/thegleam-tryon/
+- Live try-on: https://doraaa96.github.io/thegleam-tryon/tryon.html
 
-## Links with a design filled in
+## Files
 
+| File | What it is |
+|---|---|
+| `index.html` | Design page: product, name, letter colours, charms, ring and ribbon, price, order |
+| `tryon.html` | Camera try-on: bracelet on the wrist, charms on the hand, or pinned to a real bag |
+| `gleam.js` | Shared parts library: 3D letters, charms, rings, physics. Both pages use it |
+| `catalog.json` | The shop's settings, charms and products. Edit this, not the code |
+| `charms/` | Scanned 3D charms (`.glb`) |
+
+## Design links
+
+Every design is a link, and both pages read the same link:
+
+    ?product=bagcharm&name=MIA&palette=rainbow&top=smiley,flower&bottom=heart&ring=yellow&ribbon=pink
+    ?product=keychain&name=LEO&palette=ocean&top=star&bottom=mouse
     ?product=bracelet&name=SOPHIA&palette=pastel&left=star&right=pearl
-    ?product=bagcharm&name=MIA&palette=rainbow&top=smiley&bottom=heart&ring=yellow&ribbon=pink
-    ?product=keychain&name=LEO&palette=ocean&top=star&bottom=heart
 
-Palettes: rainbow, pastel, classic, ocean, berry.
-Built-in charms: smiley, flower, heart, star, checker, pearl. From catalog.json: mouse (made from a photo scan).
-Ring / ribbon colors: yellow, pink, lilac, sky, white, green, red, navy, black, blue (or any #hex).
+`top` / `bottom` take up to 3 charms each (comma separated); `left` / `right` take one dangle each. `none` leaves a slot empty.
 
-## Adding things (no code changes)
+## catalog.json
 
-Edit `catalog.json`.
-
-Add a scanned charm: upload the `.glb` file into a `charms/` folder, then add
-
-    "charms": {
-      "bunny": { "label": "Bunny", "glb": "charms/bunny.glb", "h": 0.7 }
+    {
+      "shop":    { "name": "The Gleam", "instagram": "thegleam_bitsbybeads", "whatsapp": "60123456789" },
+      "pricing": { "currency": "RM", "letter": 1.2, "charm": 3 },
+      "charms":  { "bunny": { "label": "Bunny", "glb": "charms/bunny.glb", "h": 0.8, "w": 0.6, "price": 4 } },
+      "products": { "phonestrap": { "label": "Phone strap", "mode": "hang", "price": 16,
+                    "parts": ["splitring", "charms:top", "letters", "charms:bottom", "cordend"],
+                    "slots": { "top": { "label": "Above the name", "max": 2 }, "bottom": { "label": "Below the name", "max": 2 } } } },
+      "palettes": { "mint": { "label": "Mint", "colors": ["#9ee3c8", "#ffffff"] } },
+      "colors":   { "mint": "#9ee3c8" }
     }
 
-`h` is the charm's height in charm units (1 unit ≈ 1.6 cm).
+- **whatsapp**: fill in the shop's number (country code, no +) to show an "Order on WhatsApp" button. Empty = orders go through Instagram DM.
+- **Charms**: `h` = height and `w` = width in charm units (1 unit ≈ 1.6 cm). Beads are strung side to side, so `w` is how much cord a charm takes up. `price` overrides the default charm price. A new charm appears on both pages with its own 3D thumbnail.
+- **Products**: `mode` is `wrist` (worn on the wrist) or `hang`. Parts, top to bottom: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `charms:<slot>`, `letters`, `cordend`. Add `"ring": true` / `"ribbon": true` to let customers pick those colours.
 
-Add a product: list its parts from top to bottom.
+## Try-on modes
 
-    "products": {
-      "phonestrap": { "label": "Phone strap", "mode": "hang",
-        "parts": ["splitring", "charm:top", "letters", "charm:bottom", "cordend"] }
-    }
-
-Parts: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `letters`, `charm:top`, `charm:bottom`, `cordend`.
-Modes: `wrist` (worn on the wrist) or `hang` (hangs from a finger, or pinned to a spot you tap on a real bag; the page follows that spot as the bag or phone moves, hides the charm when it leaves the view and finds it again when it comes back).
+- **Bracelet**: follows the wrist with hand tracking; turning the arm shows the back of the bracelet.
+- **On my hand**: hangs from the index finger (or pinch to hold the ring).
+- **On a bag**: tap a spot on a real bag. The charm stays pinned to that spot as the bag or phone moves, hides when the spot leaves the view, and finds it again when it comes back.
