@@ -291,7 +291,8 @@ export function createHangRig(parent){
       const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:ribbonTex(ribbonColor(d.ribbon)),roughness:0.85,side:THREE.DoubleSide}));
       m.frustumCulled=false;r.root.add(m);
       // a ribbon never hangs perfectly flat: each bead gets a small resting twist
-      const rest=r.items.map((it,i)=>it.cord?Math.sin(i*2.3+d.name.length)*0.22:0);
+      const seed=d.name.length*1.7+(d.name.charCodeAt(0)||0)*0.13;
+      const rest=r.items.map((it,i)=>it.cord?0.6*Math.sin(i*0.8+seed)+0.15*(i-start):0);
       r.ribbon={mesh:m,geo,start,end,SUB,rows,rest};
     }else{
       const cordMat=mat('#c9a8e6',{roughness:0.6});
@@ -351,16 +352,20 @@ export function createHangRig(parent){
     }
     // twist: sideways motion turns beads around the ribbon; the ribbon's torsion passes the twist
     // along to its neighbours, and slowly lets it unwind back to rest
-    const R=r.ribbon,tsub=4,th=dt/tsub;
+    const R=r.ribbon,tsub=4,th=dt/tsub;r.time=(r.time||0)+dt;const T=r.time;
     for(let k=0;k<tsub;k++)r.items.forEach((it,i)=>{
       const n=N[i],vx=(n.p.x-n.o.x)/h/Math.max(unit,1e-3);
       if(R&&it.cord){
-        const prev=i-1>=R.start?(i-1===R.start&&!r.items[i-1].cord?0:r.items[i-1].tw):0;
+        const swivel=0.5*Math.sin(T*0.33)+0.25*Math.sin(T*0.71+1.3);
+        const prev=i-1>=R.start?(i-1===R.start&&!r.items[i-1].cord?swivel:r.items[i-1].tw):swivel;
         const next=i+1<=R.end?r.items[i+1].tw:it.tw;
         const rest=R.rest[i];
-        it.twv+=th*(70*(prev+next-2*it.tw)-3.5*(it.tw-rest)-2.2*it.twv-vx*1.1);
+        const f=(i-R.start)/Math.max(1,R.end-R.start); // 0 at the top, 1 at the free end
+        const air=(Math.sin(T*0.9+i*0.7)*1.9+Math.sin(T*2.1+i*1.9)*0.8)*f;
+        it.twv+=th*(55*(prev+next-2*it.tw)-1.4*(it.tw-rest)-1.1*it.twv-vx*1.8+air);
         it.tw=THREE.MathUtils.clamp(it.tw+it.twv*th,-2.9,2.9);
-      }else if(k===0){it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3)}
+      }else if(R&&i===R.start){it.tw=0.5*Math.sin(T*0.33)+0.25*Math.sin(T*0.71+1.3)}
+      else if(k===0){it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3)}
     });
     r.items.forEach((it,i)=>{
       const n=N[i],up=i===0?gdir.clone().negate():N[i-1].p.clone().sub(n.p).normalize();
