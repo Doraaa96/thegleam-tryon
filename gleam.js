@@ -22,6 +22,7 @@ export const RIBBONS={
   blue:{label:'Blue',color:'#2584d6'},navy:{label:'Navy',color:'#1c2852'},black:{label:'Black',color:'#151515'}
 };
 export const RIBBON_WIDTH=0.625; // 1 cm in charm units (1 unit ≈ 1.6 cm)
+export const RIBBON_HOLE=0.15;   // bead holes are tiny (~2.5 mm): the ribbon is squeezed into a bunch inside
 export const COLORS={yellow:'#f2c230',pink:'#f29bbd',lilac:'#b9a2ea',sky:'#7fc0ec',white:'#f4f4f4',green:'#3aa65a',red:'#d9363a',navy:'#20356e',black:'#222222',blue:'#3c6fd1'};
 export const CHARMS={
   smiley:{label:'Smiley coin',shape:'smiley'},
@@ -282,18 +283,18 @@ export function createHangRig(parent){
     const first=r.items.findIndex(it=>it.cord);
     if((P.cord||'ribbon')==='ribbon'&&first>0){
       // one flat ribbon from the piece above the first bead, through every bead, out past the last one
-      const start=first-1,end=r.items.length-1,SUB=6,rows=(end-start+1)*SUB+1;
+      const start=first-1,end=r.items.length-1,SUB=8,rows=(end-start+1)*SUB+1,C=7;
       const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rows*2*3),3));
-      geo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(rows*2*3),3));
-      geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(rows*2*2),2));
-      const idx=[];for(let k=0;k<rows-1;k++){const a=2*k;idx.push(a,a+2,a+1,a+1,a+2,a+3)}geo.setIndex(idx);
+      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rows*C*3),3));
+      geo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(rows*C*3),3));
+      geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(rows*C*2),2));
+      const idx=[];for(let k=0;k<rows-1;k++)for(let c=0;c<C-1;c++){const a=k*C+c,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}geo.setIndex(idx);
       const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:ribbonTex(ribbonColor(d.ribbon)),roughness:0.85,side:THREE.DoubleSide}));
       m.frustumCulled=false;r.root.add(m);
       // a ribbon never hangs perfectly flat: each bead gets a small resting twist
       const seed=d.name.length*1.7+(d.name.charCodeAt(0)||0)*0.13;
-      const rest=r.items.map((it,i)=>it.cord?0.6*Math.sin(i*0.8+seed)+0.15*(i-start):0);
-      r.ribbon={mesh:m,geo,start,end,SUB,rows,rest};
+      const rest=r.items.map((it,i)=>it.cord?0.5*Math.sin(i*2.1+seed)+0.3*Math.sin(i*0.7+seed*0.5)+0.12*(i-start):0);
+      r.ribbon={mesh:m,geo,start,end,SUB,rows,rest,C};
     }else{
       const cordMat=mat('#c9a8e6',{roughness:0.6});
       for(let i=1;i<r.items.length;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,8),cordMat);c.visible=false;r.cords.push(c);r.root.add(c)}
@@ -303,32 +304,47 @@ export function createHangRig(parent){
   };
   // the ribbon: a flat strip through the bead centres, turned with each bead's twist
   function drawRibbon(R,N,unit){
-    const pts=[],tws=[];
-    for(let i=R.start;i<=R.end;i++){pts.push(N[i].p);tws.push(r.items[i].cord?r.items[i].tw:0)}
-    const last=N[R.end].p,dir=last.clone().sub(N[R.end-1].p).normalize();
-    pts.push(last.clone().addScaledVector(dir,(r.items[R.end].h/2+0.75)*unit));tws.push(tws[tws.length-1]);
-    const P=R.geo.attributes.position.array,Nm=R.geo.attributes.normal.array,U=R.geo.attributes.uv.array;
-    const w=RIBBON_WIDTH*unit/2,cr=(a,b,c,d2,t)=>{const t2=t*t,t3=t2*t;
+    const C=R.C,pts=[],tws=[],half=[];
+    for(let i=R.start;i<=R.end;i++){pts.push(N[i].p);tws.push(r.items[i].cord?r.items[i].tw:r.items[i].tw||0);half.push(r.items[i].cord?r.items[i].h/2:0)}
+    const last=N[R.end].p,dir=last.clone().sub(N[R.end-1].p).normalize(),tail=(r.items[R.end].h/2+0.75);
+    pts.push(last.clone().addScaledVector(dir,tail*unit));tws.push(tws[tws.length-1]);half.push(0);
+    const P=R.geo.attributes.position.array,U=R.geo.attributes.uv.array;
+    const cr=(a,b,c,d2,t)=>{const t2=t*t,t3=t2*t;
       return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(t)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d2).multiplyScalar(t2))
         .add(b.clone().multiplyScalar(3).sub(a).sub(c.clone().multiplyScalar(3)).add(d2).multiplyScalar(t3)).multiplyScalar(0.5)};
-    const samples=[];
-    for(let j=0;j<pts.length-1;j++){const a=pts[Math.max(0,j-1)],b=pts[j],c=pts[j+1],d2=pts[Math.min(pts.length-1,j+2)];
-      for(let k=0;k<R.SUB;k++){const t=k/R.SUB;samples.push([cr(a,b,c,d2,t),tws[j]+(tws[j+1]-tws[j])*t])}}
-    samples.push([pts[pts.length-1].clone(),tws[tws.length-1]]);
+    const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+    const samples=[],nSeg=pts.length-1;
+    for(let j=0;j<nSeg;j++){
+      const a=pts[Math.max(0,j-1)],b=pts[j],c=pts[j+1],d2=pts[Math.min(pts.length-1,j+2)];
+      const segLen=b.distanceTo(c)/Math.max(unit,1e-6);
+      for(let k=0;k<R.SUB;k++){const t=k/R.SUB,dist=t*segLen;
+        // how open the ribbon is here: 0 = squeezed in a bead hole, 1 = lying flat at full width
+        let open;
+        const inA=dist<half[j],inB=segLen-dist<half[j+1];
+        if(inA||inB)open=0;
+        else if(j===0&&!r.items[R.start].cord)open=smooth(1-(dist)/Math.max(0.05,segLen-half[1]))*0.9; // leaving the knot
+        else if(j===nSeg-1)open=smooth((dist-half[j])/0.4);                                         // the free tail
+        else{const gap=segLen-half[j]-half[j+1],x=(dist-half[j])/Math.max(gap,1e-4);open=Math.min(0.45,gap/0.5)*Math.sin(Math.PI*x)}
+        samples.push([cr(a,b,c,d2,t),tws[j]+(tws[j+1]-tws[j])*t,open])}}
+    samples.push([pts[pts.length-1].clone(),tws[tws.length-1],1]);
     let vlen=0;
     for(let k=0;k<R.rows;k++){
-      const s=samples[Math.min(k,samples.length-1)],p=s[0];
+      const s=samples[Math.min(k,samples.length-1)],p=s[0],open=s[2];
       const a=samples[Math.max(0,k-1)][0],b=samples[Math.min(samples.length-1,k+1)][0];
       const up=a.clone().sub(b);if(up.lengthSq()<1e-12)up.set(0,1,0);up.normalize();
       let z=FRONT.clone().addScaledVector(up,-up.z);if(z.lengthSq()<1e-6)z.set(1,0,0);z.normalize();
       const x0=new THREE.Vector3().crossVectors(up,z).normalize(),c=Math.cos(s[1]),sn=Math.sin(s[1]);
       const x=x0.clone().multiplyScalar(c).addScaledVector(z,-sn),nz=x0.clone().multiplyScalar(sn).addScaledVector(z,c);
       if(k>0)vlen+=p.distanceTo(samples[k-1][0]);
-      const v=vlen/(RIBBON_WIDTH*unit)*3; // three check rows per ribbon width
-      P.set([p.x-x.x*w,p.y-x.y*w,p.z-x.z*w,p.x+x.x*w,p.y+x.y*w,p.z+x.z*w],k*6);
-      Nm.set([nz.x,nz.y,nz.z,nz.x,nz.y,nz.z],k*6);U.set([0,v,1,v],k*4);
+      const v=vlen/(RIBBON_WIDTH*unit)*3;
+      // gathered: the same cloth bunched into a narrower width folds into pleats (accordion)
+      const width=(RIBBON_HOLE+(RIBBON_WIDTH-RIBBON_HOLE)*open)*unit,segFull=RIBBON_WIDTH*unit/(C-1),seg=width/(C-1);
+      const depth=Math.sqrt(Math.max(0,segFull*segFull-seg*seg))*0.5;
+      for(let col=0;col<C;col++){const u=col/(C-1),off=(u-0.5)*width,fold=(col%2?1:-1)*depth*0.5;
+        const q=p.clone().addScaledVector(x,off).addScaledVector(nz,fold);
+        P.set([q.x,q.y,q.z],(k*C+col)*3);U.set([u,v],(k*C+col)*2)}
     }
-    R.geo.attributes.position.needsUpdate=R.geo.attributes.normal.needsUpdate=R.geo.attributes.uv.needsUpdate=true;
+    R.geo.attributes.position.needsUpdate=R.geo.attributes.uv.needsUpdate=true;R.geo.computeVertexNormals();
   }
   r.reset=function(){r.fresh=true;r.pendants.forEach(p=>{p.pp=null;p.th=0;p.w=0});r.items.forEach(it=>{it.tw=it.twv=0})};
   /* anchor: where the ring hangs from. extraAcc: extra push (e.g. the phone shaking), units/s². */
@@ -362,7 +378,7 @@ export function createHangRig(parent){
         const rest=R.rest[i];
         const f=(i-R.start)/Math.max(1,R.end-R.start); // 0 at the top, 1 at the free end
         const air=(Math.sin(T*0.9+i*0.7)*1.9+Math.sin(T*2.1+i*1.9)*0.8)*f;
-        it.twv+=th*(55*(prev+next-2*it.tw)-1.4*(it.tw-rest)-1.1*it.twv-vx*1.8+air);
+        it.twv+=th*(24*(prev+next-2*it.tw)-1.6*(it.tw-rest)-1.2*it.twv-vx*1.8+air);
         it.tw=THREE.MathUtils.clamp(it.tw+it.twv*th,-2.9,2.9);
       }else if(R&&i===R.start){it.tw=0.5*Math.sin(T*0.33)+0.25*Math.sin(T*0.71+1.3)}
       else if(k===0){it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3)}
