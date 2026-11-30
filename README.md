@@ -34,4 +34,4 @@ Add a product: list its parts from top to bottom.
     }
 
 Parts: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `letters`, `charm:top`, `charm:bottom`, `cordend`.
-Modes: `wrist` (worn on the wrist) or `hang` (hangs from a finger, or from a spot you tap, like a bag strap).
+Modes: `wrist` (worn on the wrist) or `hang` (hangs from a finger, or pinned to a spot you tap on a real bag; the page follows that spot as the bag or phone moves, hides the charm when it leaves the view and finds it again when it comes back).

@@ -81,6 +81,7 @@
     if(window.__moduleRan){clearInterval(window.__early);return}
     d.textContent='Loading page scripts… · '+((Date.now()-t)/1000).toFixed(1)+'s'},250)})();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jsfeat@0.0.8/build/jsfeat-min.js"></script>
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -269,12 +270,13 @@ function disposeTree(o){o.traverse(n=>{if(n.geometry&&!Object.values(letterGeoCa
 /* =====================================================================
    4. Physics helpers: real gravity from the phone, pendulums
    ===================================================================== */
-const grav=new THREE.Vector2(0,-1);const phoneAcc=new THREE.Vector2();let gravOn=false;
+const grav=new THREE.Vector2(0,-1);const phoneAcc=new THREE.Vector2();let gravOn=false,phoneRot=0,motionSeen=false;
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function listenMotion(){if(gravOn)return;gravOn=true;
   addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity,b=e.acceleration;
     if(a&&a.x!=null){let x=a.x/9.81,y=a.y/9.81;if(!isIOS){x=-x;y=-y}grav.x+=(x-grav.x)*0.2;grav.y+=(y-grav.y)*0.2}
-    if(b&&b.x!=null){let x=b.x,y=b.y;if(!isIOS){x=-x;y=-y}phoneAcc.x+=(x-phoneAcc.x)*0.3;phoneAcc.y+=(y-phoneAcc.y)*0.3}})}
+    if(b&&b.x!=null){let x=b.x,y=b.y;if(!isIOS){x=-x;y=-y}phoneAcc.x+=(x-phoneAcc.x)*0.3;phoneAcc.y+=(y-phoneAcc.y)*0.3}
+    const rr=e.rotationRate;if(rr&&rr.alpha!=null){motionSeen=true;const m=Math.hypot(rr.alpha,rr.beta,rr.gamma);phoneRot+=(m-phoneRot)*0.3}})}
 function askMotion(){try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')
   DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listenMotion()}).catch(()=>{});else listenMotion()}catch(e){}}
 
@@ -514,6 +516,96 @@ function readHand(lm,wl,t,label){
 }
 
 /* =====================================================================
+   7b. BAG TRACKER — pins the charm to a spot on a real object.
+   Follows texture points around the tapped spot with optical flow (Lucas–Kanade),
+   fits move + turn + zoom (RANSAC), drops the charm when the spot leaves the view,
+   and finds the spot again by its look when it comes back.
+   ===================================================================== */
+const TR={w:320,h:180,cv:document.createElement('canvas'),ctx:null,pyrA:null,pyrB:null,ready:false,
+  prev:new Float32Array(160),curr:new Float32Array(160),status:new Uint8Array(80),n:0,MAX:80,
+  state:'off',ax:0,ay:0,scale:1,angle:0,R:28,tmpl:null,tmplT:0,lostAt:0,frame:0,corners:[],xf:null,good:0};
+TR.ctx=TR.cv.getContext('2d',{willReadFrequently:true});window.__TR=TR;
+function trAlloc(){const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return false;
+  TR.h=Math.round(TR.w*vh/vw);TR.cv.width=TR.w;TR.cv.height=TR.h;
+  const T=jsfeat.U8_t|jsfeat.C1_t;TR.pyrA=new jsfeat.pyramid_t(3);TR.pyrB=new jsfeat.pyramid_t(3);
+  TR.pyrA.allocate(TR.w,TR.h,T);TR.pyrB.allocate(TR.w,TR.h,T);
+  TR.corners=[];for(let i=0;i<TR.w*TR.h;i++)TR.corners.push(new jsfeat.keypoint_t(0,0,0,0));
+  TR.small=new Float32Array((TR.w>>1)*(TR.h>>1));jsfeat.fast_corners.set_threshold(14);TR.ready=true;return true}
+function trGrab(){ // new frame → grey pyramid (current in pyrB)
+  const t=TR.pyrA;TR.pyrA=TR.pyrB;TR.pyrB=t;
+  TR.ctx.drawImage(video,0,0,TR.w,TR.h);const d=TR.ctx.getImageData(0,0,TR.w,TR.h).data;
+  jsfeat.imgproc.grayscale(d,TR.w,TR.h,TR.pyrB.data[0]);TR.pyrB.build(TR.pyrB.data[0],true)}
+// track-canvas px ⇄ screen px
+function trToScreen(x,y){return toScreen({x:x/TR.w,y:y/TR.h})}
+function screenToTr(sx,sy){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh);if(facing==='user')sx=W-sx;
+  return {x:(sx-(W-vw*s)/2)/(vw*s)*TR.w,y:(sy-(H-vh*s)/2)/(vh*s)*TR.h}}
+function trAddCorners(cx,cy,r){
+  const img=TR.pyrB.data[0],cnt=jsfeat.fast_corners.detect(img,TR.corners,5),cand=[];
+  for(let i=0;i<cnt;i++){const k=TR.corners[i],dx=k.x-cx,dy=k.y-cy;if(dx*dx+dy*dy<r*r)cand.push(k)}
+  cand.sort((a,b)=>b.score-a.score);
+  const near=(x,y)=>{for(let i=0;i<TR.n;i++){const dx=TR.curr[2*i]-x,dy=TR.curr[2*i+1]-y;if(dx*dx+dy*dy<25)return true}return false};
+  for(const k of cand){if(TR.n>=TR.MAX)break;if(near(k.x,k.y))continue;TR.curr[2*TR.n]=k.x;TR.curr[2*TR.n+1]=k.y;TR.n++}
+  if(TR.n<12){ // plain surfaces: fall back to a grid of points
+    for(let gy=-r*0.6;gy<=r*0.6;gy+=7)for(let gx=-r*0.6;gx<=r*0.6;gx+=7){if(TR.n>=TR.MAX)break;
+      const x=cx+gx,y=cy+gy;if(x<4||y<4||x>TR.w-5||y>TR.h-5||near(x,y))continue;TR.curr[2*TR.n]=x;TR.curr[2*TR.n+1]=y;TR.n++}}
+}
+function trSaveTemplate(){ // 21×21 patch at half size, for finding the spot again
+  const img=TR.pyrB.data[1],w=img.cols,h=img.rows,cx=Math.round(TR.ax/2),cy=Math.round(TR.ay/2),S=10;
+  if(cx<S||cy<S||cx>=w-S||cy>=h-S)return;
+  const t=new Float32Array((2*S+1)**2);let m=0,i=0;for(let y=-S;y<=S;y++)for(let x=-S;x<=S;x++){t[i]=img.data[(cy+y)*w+cx+x];m+=t[i++]}
+  m/=t.length;let v=0;for(i=0;i<t.length;i++){t[i]-=m;v+=t[i]*t[i]}if(v<t.length*25)return; // too plain to recognise
+  const k=1/Math.sqrt(v);for(i=0;i<t.length;i++)t[i]*=k;TR.tmpl=t;TR.tmplS=S}
+function trStart(sx,sy){
+  if(!TR.ready&&!trAlloc())return false;
+  trGrab();const p=screenToTr(sx,sy);
+  TR.ax=p.x;TR.ay=p.y;TR.scale=1;TR.angle=0;TR.n=0;TR.R=Math.max(20,TR.w*0.09);
+  trAddCorners(TR.ax,TR.ay,TR.R);TR.state=TR.n>=6?'tracking':'off';TR.tmpl=null;trSaveTemplate();TR.xf=null;return TR.state==='tracking'}
+function trSimilarity(P,Q,idx){ // least-squares move+turn+zoom for point pairs idx
+  let pcx=0,pcy=0,qcx=0,qcy=0;for(const i of idx){pcx+=P[2*i];pcy+=P[2*i+1];qcx+=Q[2*i];qcy+=Q[2*i+1]}
+  const n=idx.length;pcx/=n;pcy/=n;qcx/=n;qcy/=n;let a=0,b=0,d=0;
+  for(const i of idx){const px=P[2*i]-pcx,py=P[2*i+1]-pcy,qx=Q[2*i]-qcx,qy=Q[2*i+1]-qcy;a+=px*qx+py*qy;b+=px*qy-py*qx;d+=px*px+py*py}
+  return d>1e-6?{a:a/d,b:b/d,pcx,pcy,qcx,qcy}:null}
+const trApply=(m,x,y)=>({x:m.a*(x-m.pcx)-m.b*(y-m.pcy)+m.qcx,y:m.b*(x-m.pcx)+m.a*(y-m.pcy)+m.qcy});
+function trStep(){
+  trGrab();TR.frame++;TR.xf=null;
+  if(TR.state==='tracking'){
+    for(let i=0;i<2*TR.n;i++)TR.prev[i]=TR.curr[i];
+    jsfeat.optical_flow_lk.track(TR.pyrA,TR.pyrB,TR.prev,TR.curr,TR.n,15,20,TR.status,0.01,0.0008);
+    const ok=[];for(let i=0;i<TR.n;i++){const x=TR.curr[2*i],y=TR.curr[2*i+1];if(TR.status[i]&&x>2&&y>2&&x<TR.w-3&&y<TR.h-3)ok.push(i)}
+    let best=null,bestIn=[];
+    if(ok.length>=4)for(let it=0;it<50;it++){
+      const i=ok[(Math.random()*ok.length)|0],j=ok[(Math.random()*ok.length)|0];if(i===j)continue;
+      const m=trSimilarity(TR.prev,TR.curr,[i,j]);if(!m)continue;const sc=Math.hypot(m.a,m.b);if(sc<0.8||sc>1.25)continue;
+      const inl=ok.filter(k=>{const q=trApply(m,TR.prev[2*k],TR.prev[2*k+1]);return Math.hypot(q.x-TR.curr[2*k],q.y-TR.curr[2*k+1])<1.6});
+      if(inl.length>bestIn.length){bestIn=inl;best=m}}
+    if(best&&bestIn.length>=6){
+      const m=trSimilarity(TR.prev,TR.curr,bestIn),sc=Math.hypot(m.a,m.b);
+      const q=trApply(m,TR.ax,TR.ay);TR.ax=q.x;TR.ay=q.y;TR.scale=THREE.MathUtils.clamp(TR.scale*sc,0.25,4);TR.angle+=Math.atan2(m.b,m.a);
+      TR.xf=m; // this frame's motion, for carrying the charm with the bag
+      let n=0;for(const k of bestIn){TR.curr[2*n]=TR.curr[2*k];TR.curr[2*n+1]=TR.curr[2*k+1];n++}TR.n=n;TR.good=n;
+      if(TR.ax<0||TR.ay<0||TR.ax>TR.w||TR.ay>TR.h){TR.state='lost';TR.lostAt=TR.frame}
+      else{ if(TR.n<40)trAddCorners(TR.ax,TR.ay,TR.R*TR.scale);
+        if(TR.n>=20&&TR.frame-TR.tmplT>15){trSaveTemplate();TR.tmplT=TR.frame}}
+    }else{TR.state='lost';TR.lostAt=TR.frame}
+  }else if(TR.state==='lost'&&TR.tmpl&&TR.frame%3===0)trFind();
+}
+function trFind(){ // look for the saved patch across the frame (normalised cross-correlation)
+  const img=TR.pyrB.data[1],w=img.cols,h=img.rows,S=TR.tmplS,t=TR.tmpl,N=(2*S+1)**2,D=img.data;
+  // integral images for fast window mean / variance
+  const I=new Float64Array((w+1)*(h+1)),I2=new Float64Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){let r=0,r2=0;for(let x=0;x<w;x++){const v=D[y*w+x];r+=v;r2+=v*v;I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+r;I2[(y+1)*(w+1)+x+1]=I2[y*(w+1)+x+1]+r2}}
+  let bv=-1,bx=0,by=0;
+  for(let cy=S;cy<h-S;cy+=1)for(let cx=S;cx<w-S;cx+=1){
+    const x0=cx-S,y0=cy-S,x1=cx+S+1,y1=cy+S+1;
+    const sum=I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0];
+    const sum2=I2[y1*(w+1)+x1]-I2[y0*(w+1)+x1]-I2[y1*(w+1)+x0]+I2[y0*(w+1)+x0];
+    const v=sum2-sum*sum/N;if(v<N*25)continue;
+    let c=0,i=0;for(let y=y0;y<y1;y++){const row=y*w;for(let x=x0;x<x1;x++)c+=t[i++]*D[row+x]}
+    c/=Math.sqrt(v);if(c>bv){bv=c;bx=cx;by=cy}}
+  if(bv>0.8){TR.ax=bx*2;TR.ay=by*2;TR.n=0;trAddCorners(TR.ax,TR.ay,TR.R*TR.scale);if(TR.n>=6){TR.state='tracking';TR.found=true}}
+}
+
+/* =====================================================================
    8. Camera, model loading, UI
    ===================================================================== */
 const status=$('status');function say(t){status.textContent=t;status.hidden=!t}
@@ -555,7 +647,7 @@ function fillProducts(){const sel=$('product');sel.innerHTML='';
   if(!PRODUCTS[cfg.product])cfg.product='bracelet';sel.value=cfg.product}
 fillProducts();fillCharms();
 $('name').value=cfg.name;$('palette').value=cfg.palette;
-let built=false,looping=false,bagAnchor=null;
+let built=false,looping=false,bagPinned=false;
 function mode(){return PRODUCTS[cfg.product].mode}
 function rebuild(){
   const m=mode();$('placeSeg').hidden=m!=='hang';
@@ -564,7 +656,9 @@ function rebuild(){
   built=true;resetBracelet();resetHanging();hint();
 }
 function hint(){if($('start').hidden===false)return;
-  if(mode()==='hang'&&cfg.place==='bag')say(bagAnchor?'':'Tap where the charm should hang (e.g. a bag strap)');
+  if(mode()==='hang'&&cfg.place==='bag')say(!bagPinned?'Point at your bag and tap where the charm should hang':
+     TR.state==='lost'?'Bag out of view. Point the camera back at it, or tap to pin again':
+     TR.state==='off'?'That spot is too plain to follow. Tap a spot with some pattern or edges':'');
   else if(!hasHand)say(mode()==='wrist'?'Show your wrist and hand to the camera':'Hold up your hand: it hangs on your index finger, or pinch to hold it');
   else say('')}
 $('product').onchange=e=>{cfg.product=e.target.value;fillCharms();rebuild()};
@@ -572,11 +666,12 @@ $('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().repl
 $('palette').addEventListener('change',e=>{cfg.palette=e.target.value;if(built)rebuild()});
 [['sizeS',0.88],['sizeM',1],['sizeL',1.14]].forEach(([id,f])=>$(id).onclick=()=>{cfg.size=f;
   ['sizeS','sizeM','sizeL'].forEach(k=>$(k).setAttribute('aria-pressed',k===id?'true':'false'))});
-const setPlace=p=>{cfg.place=p;$('modeHand').setAttribute('aria-pressed',p==='hand');$('modeBag').setAttribute('aria-pressed',p==='bag');resetHanging();hint()};
+const setPlace=p=>{cfg.place=p;bagPinned=false;TR.state='off';$('modeHand').setAttribute('aria-pressed',p==='hand');$('modeBag').setAttribute('aria-pressed',p==='bag');resetHanging();hint()};
 $('modeHand').onclick=()=>setPlace('hand');$('modeBag').onclick=()=>setPlace('bag');
 $('gl').style.pointerEvents='auto';
-$('gl').addEventListener('pointerdown',e=>{if(mode()==='hang'&&cfg.place==='bag'){bagAnchor={x:e.clientX/W,y:e.clientY/H};resetHanging();hint()}});
-$('gl').addEventListener('pointermove',e=>{if(e.buttons&&mode()==='hang'&&cfg.place==='bag'&&bagAnchor){bagAnchor={x:e.clientX/W,y:e.clientY/H}}});
+$('gl').addEventListener('pointerdown',e=>{if(mode()==='hang'&&cfg.place==='bag'&&video.readyState>=2){
+  bagPinned=true;trStart(e.clientX,e.clientY);bagUnit=Math.min(W,H)/11*cfg.size;resetHanging();hint()}});
+let bagUnit=40,lastTrState='off';
 $('flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await startCamera()}catch(e){say('Could not switch camera')}};
 $('go').onclick=async()=>{
   askMotion();
@@ -625,9 +720,24 @@ function loop(){
   }else{
     wristRig.anchor.visible=false;wristRig.pendants.forEach(p=>p.obj.visible=false);
     if(cfg.place==='bag'){
-      hangRig.root.visible=!!bagAnchor&&built;
-      if(bagAnchor){const unit=Math.min(W,H)/11*cfg.size;
-        stepHanging(dt,new THREE.Vector3(bagAnchor.x*W,-bagAnchor.y*H,0),unit,9.8*unit/0.016*0.45,new THREE.Vector3(0.35,0,1),null)}
+      if(bagPinned&&TR.ready&&video.readyState>=2&&video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;trStep();
+        if(TR.found){TR.found=false;resetHanging()}}
+      if(TR.state!==lastTrState){lastTrState=TR.state;hint()}
+      const on=bagPinned&&TR.state==='tracking'&&built;hangRig.root.visible=on;
+      if(on){
+        const sp=trToScreen(TR.ax,TR.ay),anchor=new THREE.Vector3(sp.x,-sp.y,0),unit=bagUnit*TR.scale;
+        // carry the whole charm with the bag's image motion; how much depends on whether the phone itself moved
+        // (phone moving = the view moves, not the bag, so the charm should not swing from it)
+        if(TR.xf&&hangRig.prevAnchor){const k=motionSeen?THREE.MathUtils.clamp(phoneRot/35+phoneAcc.length()/1.2,0,1):0.65;
+          const m=TR.xf;
+          const toTr=v=>screenToTr(v.x,-v.y),toSc=q=>{const s2=trToScreen(q.x,q.y);return new THREE.Vector3(s2.x,-s2.y,0)};
+          const carry=v=>{const q=trApply(m,toTr(v).x,toTr(v).y),n=toSc(q);v.x+=(n.x-v.x)*k;v.y+=(n.y-v.y)*k};
+          hangRig.nodes.forEach(nd=>{carry(nd.p);carry(nd.o)});
+          hangRig.pendants.forEach(pd=>{if(pd.pp)carry(pd.pp)})}
+        hangRig.prevAnchor=anchor;
+        const nrm=new THREE.Vector3(0.35,0,1).applyAxisAngle(new THREE.Vector3(0,0,1),-TR.angle);
+        stepHanging(dt,anchor,unit,9.8*unit/0.016*0.45,nrm,null)
+      }else hangRig.prevAnchor=null;
     }else{
       hangRig.root.visible=hasHand&&built;
       if(hasHand){const unit=pose.unit;stepHanging(dt,pose.anchor,unit,9.8*pose.ppm*0.45,pose.ringNormal,pose.finger)}
