@@ -125,8 +125,12 @@ input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:upp
       <div class="chosen" id="chosen"></div>
       <div class="grid" id="charms"></div>
     </section>
+    <section class="step" id="spacerStep">
+      <h2><span class="n">5</span>Spacer beads<span class="extra">between the letters</span></h2>
+      <div class="row" id="spacers"></div>
+    </section>
     <section class="step" id="ringStep">
-      <h2><span class="n">5</span>Clip ring</h2>
+      <h2><span class="n">5</span><span id="ringLabel">Clip ring</span></h2>
       <div class="row" id="rings"></div>
     </section>
     <section class="step" id="ribbonStep">
@@ -157,7 +161,7 @@ input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:upp
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {PALETTES,COLORS,RIBBONS,CHARMS,PRODUCTS,PRICING,SHOP,loadCatalog,readDesign,designQuery,priceOf,palette,colorOf,
+import {PALETTES,COLORS,RIBBONS,SPACERS,CHARMS,PRODUCTS,PRICING,SHOP,loadCatalog,readDesign,designQuery,priceOf,palette,colorOf,
         charm,braceletBeads,createHangRig,stepPendant,disposeTree} from './gleam.js';
 
 const $=id=>document.getElementById(id);
@@ -296,6 +300,9 @@ function swatches(container,key){
   const names=['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].filter(n=>COLORS[n]).concat(Object.keys(COLORS).filter(n=>!['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].includes(n)));
   buttonGroup(container,names,n=>n===d[key],n=>{d[key]=n},n=>{const b=document.createElement('button');b.className='sw';b.id=key+'-'+n;
     b.style.background=COLORS[n];b.title=n;b.setAttribute('aria-label',n);return b})}
+function spacerChips(){
+  buttonGroup($('spacers'),Object.entries(SPACERS),([id])=>id===(d.spacer||'none'),([id])=>{d.spacer=id},([id,sp])=>{
+    const b=document.createElement('button');b.className='pal';b.id='spacer-'+id;b.textContent=sp.label;return b})}
 function ribbonSwatches(){
   buttonGroup($('ribbons'),Object.entries(RIBBONS),([id])=>id===d.ribbon,([id])=>{d.ribbon=id},([id,r])=>{
     const b=document.createElement('button');b.className='sw rib';b.id='ribbon-'+id;b.title=r.label;b.setAttribute('aria-label',r.label+' gingham ribbon');
@@ -324,9 +331,10 @@ function renderCharmGrid(){
       if(max===1){a.splice(0,a.length,id)}else if(a.length<max)a.push(id);renderChosen();renderCharmGrid();changed()};
     g.appendChild(b)})}
 function renderVisibility(){
-  const P=PRODUCTS[d.product];$('ringStep').hidden=!P.ring;$('ribbonStep').hidden=!P.ribbon;
+  const P=PRODUCTS[d.product];$('ringStep').hidden=!P.ring;$('ribbonStep').hidden=!P.ribbon;$('spacerStep').hidden=!P.spacers;
+  $('ringLabel').textContent=P.ringLabel||'Clip ring';
   let n=1;document.querySelectorAll('.panel .step').forEach(s=>{const e=s.querySelector('.n');if(e&&!s.hidden)e.textContent=n++})}
-function renderAll(rebuild){renderProducts();renderPalettes();swatches($('rings'),'ring');ribbonSwatches();renderSlots();renderVisibility();if(rebuild)changed()}
+function renderAll(rebuild){renderProducts();renderPalettes();swatches($('rings'),'ring');ribbonSwatches();spacerChips();renderSlots();renderVisibility();if(rebuild)changed()}
 
 $('name').value=d.name;
 $('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,10);if(e.target.value!==v)e.target.value=v;d.name=v||'NAME';changed()});
@@ -336,7 +344,8 @@ function designLink(){return location.origin+location.pathname+designQuery(d)}
 function orderText(){
   const P=PRODUCTS[d.product],pr=priceOf(d),lines=[`Hi ${SHOP.name}! I'd like to order:`,`• ${P.label}, name: ${d.name}`,`• Letter colours: ${(PALETTES[d.palette]||{}).label||d.palette}`];
   for(const [k,s] of Object.entries(P.slots||{})){const a=(d[k]||[]).map(id=>(CHARMS[id]||{}).label||id);lines.push(`• ${s.label}: ${a.length?a.join(', '):'none'}`)}
-  if(P.ring)lines.push(`• Clip ring: ${d.ring}`);if(P.ribbon)lines.push(`• Ribbon: ${d.ribbon}`);
+  if(P.spacers&&d.spacer&&d.spacer!=='none')lines.push(`• Spacer beads: ${(SPACERS[d.spacer]||{}).label||d.spacer}`);
+  if(P.ring)lines.push(`• ${P.ringLabel||'Clip ring'}: ${d.ring}`);if(P.ribbon)lines.push(`• Ribbon: ${(RIBBONS[d.ribbon]||{}).label||d.ribbon}`);
   lines.push(`Total shown: ${money(pr.total)}`,`Design: ${designLink()}`);return lines.join('\n')}
 async function copy(text){try{await navigator.clipboard.writeText(text);return true}catch(e){
   const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}}

@@ -20,7 +20,7 @@ Customer platform for The Gleam (Bits by Beads): customers design a name bracele
 Every design is a link, and both pages read the same link:
 
     ?product=bagcharm&name=MIA&palette=rainbow&top=smiley,flower&bottom=heart&ring=yellow&ribbon=pink
-    ?product=keychain&name=LEO&palette=ocean&top=star&bottom=mouse
+    ?product=keychain&name=RYKE&palette=ocean&top=flower&bottom=pearl&ring=green&ribbon=pink&spacer=pastel
     ?product=bracelet&name=SOPHIA&palette=pastel&left=star&right=pearl
 
 `top` / `bottom` take up to 3 charms each (comma separated); `left` / `right` take one dangle each. `none` leaves a slot empty.
@@ -41,8 +41,9 @@ Every design is a link, and both pages read the same link:
 
 - **whatsapp**: fill in the shop's number (country code, no +) to show an "Order on WhatsApp" button. Empty = orders go through Instagram DM.
 - **Charms**: `h` = height and `w` = width in charm units (1 unit ≈ 1.6 cm). Beads are strung side to side, so `w` is how much cord a charm takes up. `price` overrides the default charm price. A new charm appears on both pages with its own 3D thumbnail.
-- **Ribbons**: the beads on bag charms and keychains are threaded on a 1 cm gingham ribbon (yellow, red, rose, pink, purple, mint, blue, navy, black built in). Add a colour under `ribbons`. The ribbon twists between beads and the beads turn with it.
-- **Products**: `mode` is `wrist` (worn on the wrist) or `hang`. Parts, top to bottom: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `charms:<slot>`, `letters`, `cordend`. Add `"ring": true` / `"ribbon": true` to let customers pick those colours. `"cord": "ribbon"` (default) threads the beads on the ribbon; `"cord": "thread"` uses a thin round cord.
+- **Spacers**: `spacer=none|pastel|silver|pearl` puts a spacer bead between the letters (products with `"spacers": true`).
+- **Ribbons**: the beads on bag charms and keychains are threaded on a 1 cm gingham ribbon, squeezed through the tiny bead holes and tied in a knot under the last bead with two V-cut tails (yellow, red, rose, pink, purple, mint, blue, navy, black built in). Add a colour under `ribbons`. The ribbon twists between beads and the beads turn with it.
+- **Products**: `mode` is `wrist` (worn on the wrist) or `hang`. Parts, top to bottom: `clipring`, `clasp` (lobster clasp), `splitring`, `link`, `ribbon`, `tag`, `charms:<slot>`, `letters`, `cordend`. Add `"ring": true` / `"ribbon": true` to let customers pick those colours. `"cord": "ribbon"` (default) threads the beads on the ribbon; `"cord": "thread"` uses a thin round cord.
 
 ## Try-on modes
 
