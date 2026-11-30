@@ -47,6 +47,7 @@
 <div class="bar top">
   <div class="pill"><select id="product" aria-label="Product"></select></div>
   <div class="pill"><input id="name" maxlength="10" value="JASMINE" aria-label="Name"></div>
+  <div class="pill"><select id="charmSel" aria-label="Charm"></select></div>
   <div class="pill"><select id="palette" aria-label="Letter colors">
     <option value="rainbow">Rainbow</option><option value="pastel">Pastel</option>
     <option value="classic">Red &amp; white</option><option value="ocean">Ocean</option><option value="berry">Berry</option>
@@ -542,12 +543,17 @@ preload().catch(()=>{});
 
 // optional catalog.json beside the page adds charms and products without touching this file
 fetch('catalog.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
-  Object.assign(CHARMS,j.charms||{});Object.assign(PRODUCTS,j.products||{});Object.assign(COLORS,j.colors||{});fillProducts();if(built)rebuild()}).catch(()=>{});
+  Object.assign(CHARMS,j.charms||{});Object.assign(PRODUCTS,j.products||{});Object.assign(COLORS,j.colors||{});fillProducts();fillCharms();if(built)rebuild()}).catch(()=>{});
 
+function fillCharms(){const sel=$('charmSel');sel.innerHTML='';
+  const none=document.createElement('option');none.value='none';none.textContent='No charm';sel.appendChild(none);
+  Object.entries(CHARMS).forEach(([id,c])=>{const o=document.createElement('option');o.value=id;o.textContent=c.label;sel.appendChild(o)});
+  sel.value=mode()==='wrist'?cfg.right:cfg.bottom;if(!sel.value)sel.value='none'}
+$('charmSel').onchange=e=>{if(mode()==='wrist')cfg.right=e.target.value;else cfg.bottom=e.target.value;if(built)rebuild()};
 function fillProducts(){const sel=$('product');sel.innerHTML='';
   Object.entries(PRODUCTS).forEach(([id,p])=>{const o=document.createElement('option');o.value=id;o.textContent=p.label;sel.appendChild(o)});
   if(!PRODUCTS[cfg.product])cfg.product='bracelet';sel.value=cfg.product}
-fillProducts();
+fillProducts();fillCharms();
 $('name').value=cfg.name;$('palette').value=cfg.palette;
 let built=false,looping=false,bagAnchor=null;
 function mode(){return PRODUCTS[cfg.product].mode}
@@ -561,7 +567,7 @@ function hint(){if($('start').hidden===false)return;
   if(mode()==='hang'&&cfg.place==='bag')say(bagAnchor?'':'Tap where the charm should hang (e.g. a bag strap)');
   else if(!hasHand)say(mode()==='wrist'?'Show your wrist and hand to the camera':'Hold up your hand: it hangs on your index finger, or pinch to hold it');
   else say('')}
-$('product').onchange=e=>{cfg.product=e.target.value;rebuild()};
+$('product').onchange=e=>{cfg.product=e.target.value;fillCharms();rebuild()};
 $('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,10);e.target.value=v;cfg.name=v||'NAME';if(built)rebuild()});
 $('palette').addEventListener('change',e=>{cfg.palette=e.target.value;if(built)rebuild()});
 [['sizeS',0.88],['sizeM',1],['sizeL',1.14]].forEach(([id,f])=>$(id).onclick=()=>{cfg.size=f;

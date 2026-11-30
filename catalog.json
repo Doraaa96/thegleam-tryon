@@ -1,5 +1,7 @@
 {
-  "charms": {},
+  "charms": {
+    "mouse": { "label": "Mini mouse", "glb": "charms/mouse.glb", "h": 1.15 }
+  },
   "products": {},
   "colors": {}
 }

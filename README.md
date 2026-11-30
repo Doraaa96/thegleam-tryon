@@ -11,7 +11,7 @@ Open: https://doraaa96.github.io/thegleam-tryon/
     ?product=keychain&name=LEO&palette=ocean&top=star&bottom=heart
 
 Palettes: rainbow, pastel, classic, ocean, berry.
-Built-in charms: smiley, flower, heart, star, checker, pearl.
+Built-in charms: smiley, flower, heart, star, checker, pearl. From catalog.json: mouse (made from a photo scan).
 Ring / ribbon colors: yellow, pink, lilac, sky, white, green, red, navy, black, blue (or any #hex).
 
 ## Adding things (no code changes)
