@@ -58,6 +58,9 @@ input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:upp
 .pal[aria-pressed="true"]{border-color:var(--accent)}
 .sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--accent)}
+.sw.rib{border-radius:10px;width:40px;background:
+  repeating-linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,transparent) 0 5px,transparent 5px 10px),
+  repeating-linear-gradient(0deg,color-mix(in srgb,var(--c) 55%,transparent) 0 5px,#fff 5px 10px)}
 .slots{display:flex;gap:6px;background:var(--chip);padding:4px;border-radius:999px;align-self:flex-start;flex-wrap:wrap}
 .slots button{font:600 .82rem var(--body);border:0;background:transparent;color:var(--fg);padding:7px 12px;border-radius:999px;cursor:pointer}
 .slots button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -127,7 +130,7 @@ input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:upp
       <div class="row" id="rings"></div>
     </section>
     <section class="step" id="ribbonStep">
-      <h2><span class="n">6</span>Ribbon</h2>
+      <h2><span class="n">6</span>Ribbon<span class="extra">1 cm gingham, threaded through the beads</span></h2>
       <div class="row" id="ribbons"></div>
     </section>
     <section class="step sum">
@@ -154,7 +157,7 @@ input#name{font:700 1.3rem var(--display);letter-spacing:.1em;text-transform:upp
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {PALETTES,COLORS,CHARMS,PRODUCTS,PRICING,SHOP,loadCatalog,readDesign,designQuery,priceOf,palette,colorOf,
+import {PALETTES,COLORS,RIBBONS,CHARMS,PRODUCTS,PRICING,SHOP,loadCatalog,readDesign,designQuery,priceOf,palette,colorOf,
         charm,braceletBeads,createHangRig,stepPendant,disposeTree} from './gleam.js';
 
 const $=id=>document.getElementById(id);
@@ -293,6 +296,10 @@ function swatches(container,key){
   const names=['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].filter(n=>COLORS[n]).concat(Object.keys(COLORS).filter(n=>!['yellow','pink','lilac','sky','white','green','red','navy','black','blue'].includes(n)));
   buttonGroup(container,names,n=>n===d[key],n=>{d[key]=n},n=>{const b=document.createElement('button');b.className='sw';b.id=key+'-'+n;
     b.style.background=COLORS[n];b.title=n;b.setAttribute('aria-label',n);return b})}
+function ribbonSwatches(){
+  buttonGroup($('ribbons'),Object.entries(RIBBONS),([id])=>id===d.ribbon,([id])=>{d.ribbon=id},([id,r])=>{
+    const b=document.createElement('button');b.className='sw rib';b.id='ribbon-'+id;b.title=r.label;b.setAttribute('aria-label',r.label+' gingham ribbon');
+    b.style.setProperty('--c',r.color);return b})}
 function slotsOf(){return PRODUCTS[d.product].slots||{}}
 function renderSlots(){
   const S=slotsOf(),keys=Object.keys(S);if(!slot||!S[slot])slot=keys[keys.length-1];
@@ -319,7 +326,7 @@ function renderCharmGrid(){
 function renderVisibility(){
   const P=PRODUCTS[d.product];$('ringStep').hidden=!P.ring;$('ribbonStep').hidden=!P.ribbon;
   let n=1;document.querySelectorAll('.panel .step').forEach(s=>{const e=s.querySelector('.n');if(e&&!s.hidden)e.textContent=n++})}
-function renderAll(rebuild){renderProducts();renderPalettes();swatches($('rings'),'ring');swatches($('ribbons'),'ribbon');renderSlots();renderVisibility();if(rebuild)changed()}
+function renderAll(rebuild){renderProducts();renderPalettes();swatches($('rings'),'ring');ribbonSwatches();renderSlots();renderVisibility();if(rebuild)changed()}
 
 $('name').value=d.name;
 $('name').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,10);if(e.target.value!==v)e.target.value=v;d.name=v||'NAME';changed()});
@@ -350,7 +357,7 @@ function changed(){
 renderAll(false);changed();
 loadCatalog().then(ok=>{if(!ok)return;$('igLink').href='https://www.instagram.com/'+SHOP.instagram+'/';$('igLink').textContent='@'+SHOP.instagram;
   $('orderNote').textContent=`The button copies your order and opens our Instagram. Paste it in a DM to @${SHOP.instagram} and we'll confirm the price and delivery.`;
-  if(!PRODUCTS[d.product])d.product='bracelet';if(!PALETTES[d.palette])d.palette='rainbow';renderAll(true)});
+  if(!PRODUCTS[d.product])d.product='bracelet';if(!PALETTES[d.palette])d.palette='rainbow';if(!RIBBONS[d.ribbon])d.ribbon='pink';renderAll(true)});
 </script>
 </body>
 </html>

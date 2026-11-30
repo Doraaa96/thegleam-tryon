@@ -35,12 +35,14 @@ Every design is a link, and both pages read the same link:
                     "parts": ["splitring", "charms:top", "letters", "charms:bottom", "cordend"],
                     "slots": { "top": { "label": "Above the name", "max": 2 }, "bottom": { "label": "Below the name", "max": 2 } } } },
       "palettes": { "mint": { "label": "Mint", "colors": ["#9ee3c8", "#ffffff"] } },
+      "ribbons":  { "lilac": { "label": "Lilac", "color": "#b39ddb" } },
       "colors":   { "mint": "#9ee3c8" }
     }
 
 - **whatsapp**: fill in the shop's number (country code, no +) to show an "Order on WhatsApp" button. Empty = orders go through Instagram DM.
 - **Charms**: `h` = height and `w` = width in charm units (1 unit ≈ 1.6 cm). Beads are strung side to side, so `w` is how much cord a charm takes up. `price` overrides the default charm price. A new charm appears on both pages with its own 3D thumbnail.
-- **Products**: `mode` is `wrist` (worn on the wrist) or `hang`. Parts, top to bottom: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `charms:<slot>`, `letters`, `cordend`. Add `"ring": true` / `"ribbon": true` to let customers pick those colours.
+- **Ribbons**: the beads on bag charms and keychains are threaded on a 1 cm gingham ribbon (yellow, red, rose, pink, purple, mint, blue, navy, black built in). Add a colour under `ribbons`. The ribbon twists between beads and the beads turn with it.
+- **Products**: `mode` is `wrist` (worn on the wrist) or `hang`. Parts, top to bottom: `clipring`, `splitring`, `link`, `ribbon`, `tag`, `charms:<slot>`, `letters`, `cordend`. Add `"ring": true` / `"ribbon": true` to let customers pick those colours. `"cord": "ribbon"` (default) threads the beads on the ribbon; `"cord": "thread"` uses a thin round cord.
 
 ## Try-on modes
 

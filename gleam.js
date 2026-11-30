@@ -15,6 +15,13 @@ export const PALETTES={
   ocean:{label:'Ocean',colors:['#2f6fd0','#ffffff','#1c3d7a','#7fb6f0']},
   berry:{label:'Berry',colors:['#c2336b','#7c3aa8','#f08bb0']}
 };
+/* the 1 cm gingham ribbons the beads are threaded on */
+export const RIBBONS={
+  yellow:{label:'Yellow',color:'#f2c21f'},red:{label:'Red',color:'#c21d2e'},rose:{label:'Rose',color:'#d7868f'},
+  pink:{label:'Pink',color:'#ef659c'},purple:{label:'Purple',color:'#5f52b8'},mint:{label:'Mint',color:'#3db37c'},
+  blue:{label:'Blue',color:'#2584d6'},navy:{label:'Navy',color:'#1c2852'},black:{label:'Black',color:'#151515'}
+};
+export const RIBBON_WIDTH=0.625; // 1 cm in charm units (1 unit ≈ 1.6 cm)
 export const COLORS={yellow:'#f2c230',pink:'#f29bbd',lilac:'#b9a2ea',sky:'#7fc0ec',white:'#f4f4f4',green:'#3aa65a',red:'#d9363a',navy:'#20356e',black:'#222222',blue:'#3c6fd1'};
 export const CHARMS={
   smiley:{label:'Smiley coin',shape:'smiley'},
@@ -28,17 +35,17 @@ export const CHARMS={
 export const PRODUCTS={
   bracelet:{label:'Name bracelet',mode:'wrist',price:15,slots:{left:{label:'Left dangle',max:1},right:{label:'Right dangle',max:1}}},
   bagcharm:{label:'Bag charm',mode:'hang',price:18,ring:true,ribbon:true,
-    parts:['clipring','tag','ribbon','charms:top','letters','charms:bottom','cordend'],
+    parts:['clipring','tag','ribbon','charms:top','letters','charms:bottom'],cord:'ribbon',
     slots:{top:{label:'Above the name',max:3},bottom:{label:'Below the name',max:3}}},
-  keychain:{label:'Keychain',mode:'hang',price:14,
-    parts:['splitring','link','link','link','charms:top','letters','charms:bottom'],
+  keychain:{label:'Keychain',mode:'hang',price:14,ribbon:true,
+    parts:['splitring','link','link','link','charms:top','letters','charms:bottom'],cord:'ribbon',
     slots:{top:{label:'Above the name',max:3},bottom:{label:'Below the name',max:3}}}
 };
 export const PRICING={currency:'RM',letter:1.2,charm:3};
 export const SHOP={name:'The Gleam',instagram:'thegleam_bitsbybeads',whatsapp:''};
 export async function loadCatalog(url='catalog.json'){
   try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)return false;const j=await r.json();
-    Object.assign(CHARMS,j.charms||{});Object.assign(COLORS,j.colors||{});Object.assign(PRICING,j.pricing||{});Object.assign(SHOP,j.shop||{});
+    Object.assign(CHARMS,j.charms||{});Object.assign(COLORS,j.colors||{});Object.assign(RIBBONS,j.ribbons||{});Object.assign(PRICING,j.pricing||{});Object.assign(SHOP,j.shop||{});
     for(const [k,v] of Object.entries(j.palettes||{}))PALETTES[k]=Array.isArray(v)?{label:k,colors:v}:v;
     for(const [k,v] of Object.entries(j.products||{}))PRODUCTS[k]=Object.assign({},PRODUCTS[k]||{},v);
     return true}catch(e){return false}}
@@ -71,6 +78,7 @@ export function priceOf(d){
 }
 export const palette=id=>(PALETTES[id]||PALETTES.rainbow).colors;
 export const colorOf=v=>COLORS[v]||v;
+export const ribbonColor=v=>(RIBBONS[v]&&RIBBONS[v].color)||COLORS[v]||v;
 
 /* ---------- 3D parts ---------- */
 const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:new THREE.Color(c),roughness:0.35,metalness:0,envMapIntensity:0.8},o||{}));
@@ -151,6 +159,15 @@ function splitRing(){const g=new THREE.Group(),r=0.48;
 function chainLink(){const g=new THREE.Group(),m=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.03,10,28),metal());m.scale.set(0.75,1.25,1);m.rotation.y=Math.PI/2;g.add(m);g.userData.h=0.24;return g}
 function ginghamTex(color){const t=canvasTex(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.globalAlpha=0.55;g.fillStyle=color;
   for(let i=0;i<4;i++){g.fillRect(i*16,0,8,64);g.fillRect(0,i*16,64,8)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1.4,5);return t}
+const ribbonTexCache={};
+export function ribbonTex(color){
+  if(ribbonTexCache[color])return ribbonTexCache[color];
+  const n=6,c=20,W=n*c,t=canvasTex(W,2*c,(g)=>{
+    const base=new THREE.Color(color),half='#'+base.clone().lerp(new THREE.Color('#ffffff'),0.5).getHexString();
+    for(let y=0;y<2;y++)for(let x=0;x<n;x++){g.fillStyle=(x%2&&y%2)?color:(x%2||y%2)?half:'#ffffff';g.fillRect(x*c,y*c,c,c)}
+    g.fillStyle=color;g.fillRect(0,0,3,2*c);g.fillRect(W-3,0,3,2*c);
+    g.globalAlpha=0.08;g.fillStyle='#000';for(let x=0;x<W;x+=2)g.fillRect(x,0,1,2*c)}); // woven texture
+  t.wrapS=THREE.ClampToEdgeWrapping;t.wrapT=THREE.RepeatWrapping;return ribbonTexCache[color]=t}
 function ribbon(color){const g=new THREE.Group();
   g.add(new THREE.Mesh(new RoundedBoxGeometry(0.26,0.18,0.12,3,0.04),mat('#fff',{map:ginghamTex(color),roughness:0.75})));
   [-1,1].forEach(d=>{const len=0.9,pg=new THREE.PlaneGeometry(0.2,len,1,12);pg.translate(0,-len/2,0);
@@ -243,6 +260,7 @@ export function createHangRig(parent){
     const P=PRODUCTS[d.product],pal=palette(d.palette);
     r.items.forEach(it=>{r.root.remove(it.obj);disposeTree(it.obj)});
     r.cords.forEach(c=>{r.root.remove(c);c.geometry.dispose()});
+    if(r.ribbon){r.root.remove(r.ribbon.mesh);r.ribbon.mesh.geometry.dispose();r.ribbon=null}
     r.pendants.forEach(p=>{r.root.remove(p.obj);disposeTree(p.obj)});
     if(r.fingerOcc)r.root.remove(r.fingerOcc);
     r.items=[];r.cords=[];r.pendants=[];r.nodes=[];r.links=[];
@@ -252,7 +270,7 @@ export function createHangRig(parent){
       if(kind==='clipring'){const g=clipRing(colorOf(d.ring));r.ringR=g.userData.ring;add(g,{ring:true})}
       else if(kind==='splitring'){const g=splitRing();r.ringR=g.userData.ring;add(g,{ring:true})}
       else if(kind==='link')add(chainLink(),{stiff:true})
-      else if(kind==='ribbon')add(ribbon(colorOf(d.ribbon)))
+      else if(kind==='ribbon')add(ribbon(ribbonColor(d.ribbon)))
       else if(kind==='letters')[...d.name].forEach((ch,i)=>add(strung(letterBead(ch,pal[i%pal.length])),{cord:true}))
       else if(kind==='charms'||kind==='charm'){for(const id of (d[arg]||[])){const c=charm(id);if(c)add(strung(c),{cord:true})}}
       else if(kind==='cordend')add(cordEnd())
@@ -261,12 +279,56 @@ export function createHangRig(parent){
     r.nodes=r.items.map(()=>({p:new THREE.Vector3(),o:new THREE.Vector3()}));
     r.links=r.items.slice(1).map((it,i)=>{const prev=r.items[i];
       return prev.ring?prev.obj.userData.ring+0.06+it.h/2:prev.h/2+it.h/2+(it.h<0.3?0.0:0.03)});
-    const metalCord=d.product==='keychain';
-    const cordMat=mat(metalCord?'#d9dce2':'#c9a8e6',{roughness:0.6,metalness:metalCord?0.8:0});
-    for(let i=1;i<r.items.length;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,8),cordMat);c.visible=false;r.cords.push(c);r.root.add(c)}
+    const first=r.items.findIndex(it=>it.cord);
+    if((P.cord||'ribbon')==='ribbon'&&first>0){
+      // one flat ribbon from the piece above the first bead, through every bead, out past the last one
+      const start=first-1,end=r.items.length-1,SUB=6,rows=(end-start+1)*SUB+1;
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rows*2*3),3));
+      geo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(rows*2*3),3));
+      geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(rows*2*2),2));
+      const idx=[];for(let k=0;k<rows-1;k++){const a=2*k;idx.push(a,a+2,a+1,a+1,a+2,a+3)}geo.setIndex(idx);
+      const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:ribbonTex(ribbonColor(d.ribbon)),roughness:0.85,side:THREE.DoubleSide}));
+      m.frustumCulled=false;r.root.add(m);
+      // a ribbon never hangs perfectly flat: each bead gets a small resting twist
+      const rest=r.items.map((it,i)=>it.cord?Math.sin(i*2.3+d.name.length)*0.22:0);
+      r.ribbon={mesh:m,geo,start,end,SUB,rows,rest};
+    }else{
+      const cordMat=mat('#c9a8e6',{roughness:0.6});
+      for(let i=1;i<r.items.length;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,8),cordMat);c.visible=false;r.cords.push(c);r.root.add(c)}
+    }
     const fo=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,24),new THREE.MeshBasicMaterial({colorWrite:false}));fo.renderOrder=-1;fo.visible=false;
     r.fingerOcc=fo;r.root.add(fo);r.fresh=true;
   };
+  // the ribbon: a flat strip through the bead centres, turned with each bead's twist
+  function drawRibbon(R,N,unit){
+    const pts=[],tws=[];
+    for(let i=R.start;i<=R.end;i++){pts.push(N[i].p);tws.push(r.items[i].cord?r.items[i].tw:0)}
+    const last=N[R.end].p,dir=last.clone().sub(N[R.end-1].p).normalize();
+    pts.push(last.clone().addScaledVector(dir,(r.items[R.end].h/2+0.75)*unit));tws.push(tws[tws.length-1]);
+    const P=R.geo.attributes.position.array,Nm=R.geo.attributes.normal.array,U=R.geo.attributes.uv.array;
+    const w=RIBBON_WIDTH*unit/2,cr=(a,b,c,d2,t)=>{const t2=t*t,t3=t2*t;
+      return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(t)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d2).multiplyScalar(t2))
+        .add(b.clone().multiplyScalar(3).sub(a).sub(c.clone().multiplyScalar(3)).add(d2).multiplyScalar(t3)).multiplyScalar(0.5)};
+    const samples=[];
+    for(let j=0;j<pts.length-1;j++){const a=pts[Math.max(0,j-1)],b=pts[j],c=pts[j+1],d2=pts[Math.min(pts.length-1,j+2)];
+      for(let k=0;k<R.SUB;k++){const t=k/R.SUB;samples.push([cr(a,b,c,d2,t),tws[j]+(tws[j+1]-tws[j])*t])}}
+    samples.push([pts[pts.length-1].clone(),tws[tws.length-1]]);
+    let vlen=0;
+    for(let k=0;k<R.rows;k++){
+      const s=samples[Math.min(k,samples.length-1)],p=s[0];
+      const a=samples[Math.max(0,k-1)][0],b=samples[Math.min(samples.length-1,k+1)][0];
+      const up=a.clone().sub(b);if(up.lengthSq()<1e-12)up.set(0,1,0);up.normalize();
+      let z=FRONT.clone().addScaledVector(up,-up.z);if(z.lengthSq()<1e-6)z.set(1,0,0);z.normalize();
+      const x0=new THREE.Vector3().crossVectors(up,z).normalize(),c=Math.cos(s[1]),sn=Math.sin(s[1]);
+      const x=x0.clone().multiplyScalar(c).addScaledVector(z,-sn),nz=x0.clone().multiplyScalar(sn).addScaledVector(z,c);
+      if(k>0)vlen+=p.distanceTo(samples[k-1][0]);
+      const v=vlen/(RIBBON_WIDTH*unit)*3; // three check rows per ribbon width
+      P.set([p.x-x.x*w,p.y-x.y*w,p.z-x.z*w,p.x+x.x*w,p.y+x.y*w,p.z+x.z*w],k*6);
+      Nm.set([nz.x,nz.y,nz.z,nz.x,nz.y,nz.z],k*6);U.set([0,v,1,v],k*4);
+    }
+    R.geo.attributes.position.needsUpdate=R.geo.attributes.normal.needsUpdate=R.geo.attributes.uv.needsUpdate=true;
+  }
   r.reset=function(){r.fresh=true;r.pendants.forEach(p=>{p.pp=null;p.th=0;p.w=0});r.items.forEach(it=>{it.tw=it.twv=0})};
   /* anchor: where the ring hangs from. extraAcc: extra push (e.g. the phone shaking), units/s². */
   r.step=function(dt,anchor,unit,G,ringNormal,finger,extraAcc){
@@ -287,10 +349,21 @@ export function createHangRig(parent){
         N[0].p.copy(pin);
       }
     }
+    // twist: sideways motion turns beads around the ribbon; the ribbon's torsion passes the twist
+    // along to its neighbours, and slowly lets it unwind back to rest
+    const R=r.ribbon,tsub=4,th=dt/tsub;
+    for(let k=0;k<tsub;k++)r.items.forEach((it,i)=>{
+      const n=N[i],vx=(n.p.x-n.o.x)/h/Math.max(unit,1e-3);
+      if(R&&it.cord){
+        const prev=i-1>=R.start?(i-1===R.start&&!r.items[i-1].cord?0:r.items[i-1].tw):0;
+        const next=i+1<=R.end?r.items[i+1].tw:it.tw;
+        const rest=R.rest[i];
+        it.twv+=th*(70*(prev+next-2*it.tw)-3.5*(it.tw-rest)-2.2*it.twv-vx*1.1);
+        it.tw=THREE.MathUtils.clamp(it.tw+it.twv*th,-2.9,2.9);
+      }else if(k===0){it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3)}
+    });
     r.items.forEach((it,i)=>{
       const n=N[i],up=i===0?gdir.clone().negate():N[i-1].p.clone().sub(n.p).normalize();
-      const vx=(n.p.x-n.o.x)/h/Math.max(unit,1e-3);
-      it.twv+=dt*(-22*it.tw-3*it.twv-vx*0.9);it.tw=THREE.MathUtils.clamp(it.tw+it.twv*dt,-1.3,1.3);
       it.obj.position.copy(n.p);it.obj.scale.setScalar(unit);
       if(it.ring&&ringNormal){
         const nrm=ringNormal.clone().normalize(),y=gdir.clone().negate().addScaledVector(nrm,-gdir.clone().negate().dot(nrm)).normalize(),x=new THREE.Vector3().crossVectors(y,nrm);
@@ -300,6 +373,7 @@ export function createHangRig(parent){
     r.cords.forEach((c,i)=>{const a=N[i].p,b=N[i+1].p,show=r.items[i+1].cord&&(r.items[i].cord||!r.items[i].ring);
       c.visible=!!show;if(!show)return;const dv=b.clone().sub(a),len=dv.length();
       c.position.copy(a).add(b).multiplyScalar(0.5);c.quaternion.setFromUnitVectors(UP,dv.clone().normalize());c.scale.set(0.026*unit,len,0.026*unit)});
+    if(R)drawRibbon(R,N,unit);
     const ringObj=r.items[0].obj;
     r.pendants.forEach(p=>{const side=new THREE.Vector3(1,0,0).applyQuaternion(ringObj.quaternion).multiplyScalar(r.ringR*unit*0.8);
       const pv=N[0].p.clone().add(side);pv.z+=0.05*unit;stepPendant(p,pv,dt,G,unit,4)});
